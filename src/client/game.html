@@ -2,15 +2,26 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, viewport-fit=cover"
+    />
     <link rel="stylesheet" href="game.css" />
-    <title>Phaser - Template</title>
+    <title>Octo Drop</title>
   </head>
 
   <body>
-    <div id="app">
-      <div id="game-container"></div>
-    </div>
+    <main class="game-viewport">
+      <div class="display-area" id="display-area">
+        <div id="game-root" class="phaser-host"></div>
+        <button id="rotate-screen" hidden type="button" aria-label="Manual landscape" title="Toggle manual landscape" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="7.5" y="4" width="9" height="16" rx="2" transform="rotate(38 12 12)" />
+            <path d="M2 12a10 10 0 0 1 6-9M2 7v5l4-2M22 12a10 10 0 0 1-6 9m6-4v-5l-4 2" />
+          </svg>
+        </button>
+      </div>
+    </main>
     <script type="module" src="game.ts"></script>
   </body>
 </html>

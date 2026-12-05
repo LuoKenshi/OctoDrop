@@ -1,17 +1,110 @@
+:root {
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
 body {
   margin: 0;
   padding: 0;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #0f0f0f;
-}
-
-#app {
-  width: 100%;
-  height: 100vh;
-  overflow: hidden;
-}
-
-#game-container {
   width: 100%;
   height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: #061826;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
+
+.game-viewport {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.phaser-host {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.phaser-host canvas {
+  display: block;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.display-area {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  container-type: size;
+}
+
+.phaser-host[data-rotated] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100cqh;
+  height: 100cqw;
+  transform: translate(-50%, -50%);
+  overflow: visible;
+}
+
+.phaser-host[data-rotated] canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* Phaser's inline centering margins use the rotated bounding rectangle. */
+  margin: 0 !important;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+#rotate-screen {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #85bfc1;
+  border-radius: 50%;
+  background: #123544;
+  color: #e7f6ff;
+  touch-action: manipulation;
+}
+
+@media (any-pointer: coarse) {
+  #rotate-screen:not([hidden]) { display: flex; }
+}
+
+#rotate-screen[aria-pressed="true"] {
+  background: #176588;
+}
+
+.phaser-host[data-rotated] + #rotate-screen {
+  left: 50%;
+  top: 4px;
+  transform: translateX(-50%) rotate(90deg);
+}
+
+#rotate-screen svg { width: 22px; height: 22px; }

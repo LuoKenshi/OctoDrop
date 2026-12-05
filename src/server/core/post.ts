@@ -2,6 +2,7 @@ import { reddit } from '@devvit/web/server';
 
 export const createPost = async () => {
   return await reddit.submitCustomPost({
-    title: 'octo-drop',
+    title: 'Octo Drop — Daily Ocean Cleanup',
+    entry: 'default',
   });
 };

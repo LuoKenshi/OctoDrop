@@ -7,26 +7,23 @@
       name="viewport"
       content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, width=device-width, height=device-height, user-scalable=0"
     />
-    <title>devvit</title>
+    <title>Octo Drop</title>
   </head>
-  <body class="app">
-    <img class="snoo" src="/snoo.png" alt="Snoo" />
-    <div class="content">
-      <h1 class="title" id="title"></h1>
-      <p class="description">
-        Edit <span class="code">src/client/splash.ts</span> to get started.
+  <body class="splash-app">
+    <main class="splash-card">
+      <img
+        class="splash-title"
+        src="./assets/ui/title.webp"
+        alt="Octo Drop"
+      />
+      <p class="splash-greeting" id="greeting"></p>
+      <p class="splash-description">
+        Collect ocean trash, dodge sharks, and survive the 60-second reef cleanup!
       </p>
-    </div>
-    <div>
-      <button class="start-button" id="start-button">Start</button>
-    </div>
-    <footer class="footer">
-      <div class="docs-link" tabindex="0" id="docs-link">Docs</div>
-      <span class="divider">|</span>
-      <div class="docs-link" tabindex="0" id="playtest-link">r/Devvit</div>
-      <span class="divider">|</span>
-      <div class="docs-link" tabindex="0" id="discord-link">Discord</div>
-    </footer>
+      <button class="play-button" id="start-button" type="button">
+        Play Octo Drop
+      </button>
+    </main>
     <script type="module" src="splash.ts" defer></script>
   </body>
 </html>
