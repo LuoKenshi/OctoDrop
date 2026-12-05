@@ -48,6 +48,7 @@ export interface PlaySceneDependencies {
   readonly onPauseRequested: () => void;
   readonly onPauseToggleRequested: () => void;
   readonly onQuitToMenuRequested: () => void;
+  readonly onDailyRetryRequested?: () => void;
   readonly onPracticeRetryRequested: () => void;
   readonly onPracticeModeEntered: () => void;
   readonly onSessionEndRequested: (
@@ -79,6 +80,7 @@ export class PlayScene extends Phaser.Scene {
   private readonly onPauseRequested: () => void;
   private readonly onPauseToggleRequested: () => void;
   private readonly onQuitToMenuRequested: () => void;
+  private readonly onDailyRetryRequested: () => void;
   private readonly onPracticeRetryRequested: () => void;
   private readonly onPracticeModeEntered: () => void;
   private readonly onSessionEndRequested: PlaySceneDependencies['onSessionEndRequested'];
@@ -111,6 +113,8 @@ export class PlayScene extends Phaser.Scene {
     this.onPauseRequested = deps.onPauseRequested;
     this.onPauseToggleRequested = deps.onPauseToggleRequested;
     this.onQuitToMenuRequested = deps.onQuitToMenuRequested;
+    this.onDailyRetryRequested =
+      deps.onDailyRetryRequested ?? deps.onPracticeRetryRequested;
     this.onPracticeRetryRequested = deps.onPracticeRetryRequested;
     this.onPracticeModeEntered = deps.onPracticeModeEntered;
     this.onSessionEndRequested = deps.onSessionEndRequested;
@@ -190,6 +194,7 @@ export class PlayScene extends Phaser.Scene {
         onPauseToggle: this.onPauseToggleRequested,
         onQuitToMenu: this.onQuitToMenuRequested,
         onPracticeRetry: this.onPracticeRetryRequested,
+        onDailyRetry: this.onDailyRetryRequested,
       });
     }
 

@@ -75,11 +75,6 @@ const DEFAULT_SCORE_SNAPSHOT: ScoreSnapshot = {
   totalMissed: 0,
 };
 
-/**
- * React-independent facade owning the single Phaser.Game instance, screen navigation
- * (MAIN_MENU / TUTORIAL_GUIDED / TUTORIAL_PRACTICE / DAILY_CHALLENGE / LEADERBOARDS),
- * and the 60-second / tutorial session lifecycle.
- */
 export class OctoDropEngine implements OctoDropEngineApi {
   private readonly parentElement: HTMLElement;
   private readonly eventBus = new TypedEventBus<GameplayEvents>();
@@ -196,6 +191,9 @@ export class OctoDropEngine implements OctoDropEngineApi {
       onQuitToMenuRequested: () => {
         this.abandonRunToMainMenu();
       },
+      onDailyRetryRequested: () => {
+        this.startDailyChallenge();
+      },
       onPracticeRetryRequested: () => {
         this.startTutorial(true);
       },
@@ -221,8 +219,6 @@ export class OctoDropEngine implements OctoDropEngineApi {
       if (parent.hasAttribute('data-rotated')) {
         const rect = this.game.canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
-        // Invert the clockwise quarter turn in normalized canvas space. Feed
-        // Phaser its equivalent page point for smoothing, backing scale and camera hit tests.
         const u = (pageY - window.scrollY - rect.top) / rect.height;
         const v = (rect.right - (pageX - window.scrollX)) / rect.width;
         const bounds = this.game.scale.canvasBounds;
@@ -566,7 +562,6 @@ export class OctoDropEngine implements OctoDropEngineApi {
   }
 
   private switchScene(targetKey: string): void {
-    // Run after pointer dispatch, before Phaser updates or renders either scene.
     if (this.nextSceneKey === null) {
       this.game.events.once(Phaser.Core.Events.STEP, this.applySceneChange, this);
     }
@@ -586,7 +581,6 @@ export class OctoDropEngine implements OctoDropEngineApi {
         this.playScene.leaveSession();
       }
       this.game.scene.stop(this.mountedSceneKey);
-      // Remember even a partially created destination so recovery can stop it.
       this.mountedSceneKey = targetKey;
       this.game.scene.start(targetKey);
       if (targetKey !== SCENE_KEYS.BOOT && !this.game.scene.isActive(targetKey)) {

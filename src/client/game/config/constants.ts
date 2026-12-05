@@ -13,10 +13,21 @@ export const SESSION_DURATION_MS = 60_000;
 
 export const DEFAULT_DEV_SEED = 'octo-drop-dev-seed-01';
 
+export const UI_SVG_PATHS = {
+  [ASSET_KEYS.UI_AUDIO_ON]: './assets/ui/audio-on.svg',
+  [ASSET_KEYS.UI_AUDIO_OFF]: './assets/ui/audio-off.svg',
+  [ASSET_KEYS.UI_HOME]: './assets/ui/home.svg',
+  [ASSET_KEYS.UI_PAUSE]: './assets/ui/pause.svg',
+  [ASSET_KEYS.UI_RESTART]: './assets/ui/restart.svg',
+  [ASSET_KEYS.UI_RESUME]: './assets/ui/resume.svg',
+} as const;
+
 export const ASSET_PATHS = {
   [ASSET_KEYS.BACKGROUND_MENU]: './assets/backgrounds/background.webp',
   [ASSET_KEYS.BACKGROUND_PLAY]: './assets/backgrounds/play-screen.webp',
   [ASSET_KEYS.UI_TITLE]: './assets/ui/title.webp',
+  [ASSET_KEYS.UI_STAR]: './assets/ui/Star.png',
+  [ASSET_KEYS.UI_TROPHY]: './assets/ui/Trophy.png',
   [ASSET_KEYS.OCTOPUS_IDLE]: './assets/gameplay/octopus-idle.png',
   [ASSET_KEYS.OCTOPUS_FLAT]: './assets/gameplay/octopus-flat.png',
   [ASSET_KEYS.OCTOPUS_EXTENDED]: './assets/gameplay/octopus-extended.png',

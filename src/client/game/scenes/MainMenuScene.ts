@@ -1,5 +1,3 @@
-import { drawButton, enamel, reefFont, type Enamel } from '../ui/ReefStyle';
-import { onTouchLayout } from '../ui/TouchLayout';
 import Phaser from 'phaser';
 import {
   GAME_HEIGHT,
@@ -8,6 +6,16 @@ import {
   SCENE_KEYS,
 } from '../config/constants';
 import { ASSET_KEYS } from '../config/movementConfig';
+import {
+  createStatPill,
+  createStrokedText,
+  drawButton,
+  enamel,
+  PALETTE,
+  reefFont,
+  type Enamel,
+} from '../ui/ReefStyle';
+import { onTouchLayout } from '../ui/TouchLayout';
 
 export interface MainMenuSceneDependencies {
   readonly onPlayRequested: () => void;
@@ -15,10 +23,18 @@ export interface MainMenuSceneDependencies {
   readonly onLeaderboardsRequested: () => void;
 }
 
-/**
- * Clean Octo Drop main menu over background.webp with title artwork and
- * PLAY, TUTORIAL, and LEADERBOARDS navigation buttons.
- */
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+function readSavedStat(key: string): number {
+  try {
+    const raw = window.localStorage.getItem(key);
+    const parsed = raw ? Number(raw) : 0;
+    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export class MainMenuScene extends Phaser.Scene {
   private readonly onPlayRequested: () => void;
   private readonly onTutorialRequested: () => void;
@@ -50,101 +66,160 @@ export class MainMenuScene extends Phaser.Scene {
       .setDisplaySize(GAME_WIDTH, GAME_HEIGHT)
       .setDepth(0);
 
-    // Subtle dark scrim for crisp readability across mobile & desktop viewports.
-    this.add
-      .rectangle(
-        GAME_WIDTH / 2,
-        GAME_HEIGHT / 2,
-        GAME_WIDTH,
-        GAME_HEIGHT,
-        0x04131f,
-        0.21,
-      )
-      .setDepth(1);
+    const bestScore = readSavedStat('octodrop_best_score');
+    const totalTrash = readSavedStat('octodrop_total_trash');
+    const reefPercent = Math.min(100, Math.max(20, Math.round(totalTrash / 25)));
 
+    // Top-left Trophy & Bottle stat pills
+    const topLeftHud = this.add.container(18, 34).setDepth(3);
+    const trophyPill = createStatPill(this, 0, 0, 146, ASSET_KEYS.UI_TROPHY, 24, bestScore);
+    const bottlePill = createStatPill(this, 0, 52, 146, ASSET_KEYS.TRASH_BOTTLE, 24, totalTrash);
+    topLeftHud.add([trophyPill.container, bottlePill.container]);
+
+    // Top-right circular Date badge (display only)
+    const now = new Date();
+    const monthStr = MONTHS[now.getUTCMonth()] ?? 'DEC';
+    const dayStr = String(now.getUTCDate());
+    const dateBadge = this.createDateBadge(GAME_WIDTH - 52, 48, monthStr, dayStr);
+
+    // Center OCTO DROP logo
     const titleImage = this.add
-      .image(GAME_WIDTH / 2, 102, ASSET_KEYS.UI_TITLE)
-      .setOrigin(0.5, 0.5)
+      .image(GAME_WIDTH / 2, 126, ASSET_KEYS.UI_TITLE)
+      .setOrigin(0.536, 0.513)
       .setDepth(2);
+    titleImage.setScale(Math.min(350 / titleImage.width, 195 / titleImage.height));
 
-    // The source artwork has a transparent left gutter. Center the painted logo.
-    titleImage.setOrigin(0.536, 0.513);
-    const buttons = [
-      this.createMenuButton('PLAY', '18px', enamel.honey, this.onPlayRequested),
-      this.createMenuButton('TUTORIAL', '15px', enamel.lagoon, this.onTutorialRequested),
-      this.createMenuButton('LEADERBOARDS', '15px', enamel.deep, this.onLeaderboardsRequested),
-    ];
+    // "TODAY'S REEF: X% CLEANED" dark navy pill bar
+    const reefBar = this.createReefStatusBar(GAME_WIDTH / 2, 268, reefPercent);
+
+    // Primary emerald green PLAY button
+    const playBtn = this.createPillButton(
+      GAME_WIDTH / 2,
+      328,
+      196,
+      50,
+      '26px',
+      'PLAY',
+      enamel.honey,
+      this.onPlayRequested,
+    );
+
+    // Secondary compact Tutorial & Leaderboards pills in bottom corners
+    this.createPillButton(
+      82,
+      GAME_HEIGHT - 30,
+      130,
+      38,
+      '15px',
+      'TUTORIAL',
+      enamel.deep,
+      this.onTutorialRequested,
+    );
+    this.createPillButton(
+      GAME_WIDTH - 82,
+      GAME_HEIGHT - 30,
+      130,
+      38,
+      '15px',
+      'RANKS',
+      enamel.lagoon,
+      this.onLeaderboardsRequested,
+    );
 
     onTouchLayout(titleImage, (minimum) => {
-      // The scale parent already uses swapped dimensions in manual landscape.
-      const { width, height } = this.scale.parentSize;
-      const portrait = minimum > 0 && height > width;
-      const scale = portrait
-        ? Phaser.Math.Clamp(minimum / 64, 1, 1.82)
-        : Phaser.Math.Clamp(minimum / 48, 1, 1.25);
-      const visibleHeight = 48 * scale;
-      const touchHeight = portrait
-        ? Math.max(visibleHeight, Math.min(90, minimum * 40 / 44))
-        : Math.max(visibleHeight, Math.min(64, minimum));
-      const spacing = touchHeight + (portrait ? 2 : 9);
-      const bottom = GAME_HEIGHT - (portrait ? 4 : 19);
-      const firstY = bottom - touchHeight / 2 - 2 * spacing;
-
-      buttons.forEach(({ container, hitArea, text }, index) => {
-        container.setY(firstY + index * spacing).setScale(scale);
-        text.setScale(portrait ? 1.25 : 1);
-        const localHeight = touchHeight / scale;
-        hitArea.setTo(0, (container.height - localHeight) / 2, container.width, localHeight);
-      });
-
-      const titleSpace = firstY - touchHeight / 2;
-      titleImage.setY(titleSpace / 2);
-      titleImage.setScale(Math.min(392 / titleImage.width, (titleSpace - 8) / titleImage.height));
+      const scale = Phaser.Math.Clamp(minimum / 58, 1, 1.2);
+      topLeftHud.setScale(scale);
+      dateBadge.setScale(scale);
+      playBtn.setScale(scale);
+      reefBar.setScale(scale);
     });
+
     this.bindResize();
   }
 
-  private createMenuButton(
-    label: string,
+  private createDateBadge(
+    x: number,
+    y: number,
+    month: string,
+    day: string,
+  ): Phaser.GameObjects.Container {
+    const container = this.add.container(x, y).setDepth(3);
+    const g = this.add.graphics();
+    g.fillStyle(PALETTE.navy).fillCircle(0, 0, 34);
+    g.fillStyle(PALETTE.skyPill).fillCircle(0, 0, 29);
+    g.lineStyle(3, PALETTE.navy).strokeCircle(0, 0, 22);
+    g.fillStyle(PALETTE.cardBlue).fillCircle(0, 0, 20.5);
+
+    const monthText = createStrokedText(this, 0, -7, month, '13px', PALETTE.whiteHex, 3).setOrigin(0.5);
+    const dayText = createStrokedText(this, 0, 8, day, '16px', PALETTE.whiteHex, 3).setOrigin(0.5);
+
+    container.add([g, monthText, dayText]);
+    return container;
+  }
+
+  private createReefStatusBar(
+    x: number,
+    y: number,
+    percent: number,
+  ): Phaser.GameObjects.Container {
+    const container = this.add.container(x, y).setDepth(3);
+    const w = 396;
+    const h = 36;
+    const g = this.add.graphics();
+    g.fillStyle(PALETTE.navy, 0.96).fillRoundedRect(-w / 2, -h / 2, w, h, 10);
+    g.lineStyle(2, PALETTE.skyPill, 0.9).strokeRoundedRect(-w / 2, -h / 2, w, h, 10);
+
+    const prefix = this.add
+      .text(0, 0, "TODAY'S REEF: ", {
+        fontFamily: reefFont,
+        fontSize: '21px',
+        color: PALETTE.whiteHex,
+      })
+      .setResolution(RENDER_SCALE);
+
+    const status = this.add
+      .text(0, 0, `${percent}% CLEANED`, {
+        fontFamily: reefFont,
+        fontSize: '21px',
+        color: PALETTE.coralHex,
+      })
+      .setResolution(RENDER_SCALE);
+
+    const totalW = prefix.width + status.width;
+    prefix.setPosition(-totalW / 2, -prefix.height / 2);
+    status.setPosition(-totalW / 2 + prefix.width, -status.height / 2);
+
+    container.add([g, prefix, status]);
+    return container;
+  }
+
+  private createPillButton(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
     fontSize: string,
+    label: string,
     tone: Enamel,
     onClick: () => void,
-  ) {
-    const width = 224;
-    const height = 48;
-    const container = this.add.container(GAME_WIDTH / 2, 0).setDepth(3);
+  ): Phaser.GameObjects.Container {
+    const container = this.add.container(x, y).setDepth(3);
     const bg = this.add.graphics();
+    drawButton(bg, width, height, tone, false);
 
-    const draw = (hovered: boolean): void => {
-      drawButton(bg, width, height, tone, hovered);
-      // Small geometric action marks share the label's ink.
-      const ink = Phaser.Display.Color.HexStringToColor(tone.ink).color;
-      bg.lineStyle(2, ink);
-      bg.fillStyle(ink);
-      if (label === 'PLAY') {
-        bg.fillTriangle(-87, -8, -87, 8, -74, 0);
-      } else if (label === 'TUTORIAL') {
-        bg.strokeRoundedRect(-91, -7, 18, 14, 2);
-        bg.lineBetween(-82, -7, -82, 7);
-      } else {
-        bg.fillRect(-91, 0, 4, 7).fillRect(-85, -7, 4, 14).fillRect(-79, -3, 4, 10);
-      }
-    };
-    draw(false);
-
-    const text = this.add
-      .text(8, -1, label, {
-        fontFamily: reefFont,
-        fontSize,
-        fontStyle: 'bold',
-        color: tone.ink,
-      })
-      .setOrigin(0.5)
-      .setResolution(RENDER_SCALE);
+    const text = createStrokedText(
+      this,
+      0,
+      0,
+      label,
+      fontSize,
+      tone.ink,
+      height >= 44 ? 4 : 3,
+    ).setOrigin(0.5);
 
     container.add([bg, text]);
     container.setSize(width, height);
-    const hitArea = new Phaser.Geom.Rectangle(0, 0, width, height);
+    const hitArea = new Phaser.Geom.Rectangle(-8, -8, width + 16, height + 16);
     container.setInteractive({
       hitArea,
       hitAreaCallback: Phaser.Geom.Rectangle.Contains,
@@ -152,10 +227,10 @@ export class MainMenuScene extends Phaser.Scene {
     });
 
     container.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => {
-      draw(true);
+      drawButton(bg, width, height, tone, true);
     });
     container.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => {
-      draw(false);
+      drawButton(bg, width, height, tone, false);
     });
     container.on(
       Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN,
@@ -166,15 +241,13 @@ export class MainMenuScene extends Phaser.Scene {
         event: Phaser.Types.Input.EventData,
       ) => {
         event.stopPropagation();
-        if (this.navigating) {
-          return;
-        }
+        if (this.navigating) return;
         this.navigating = true;
         onClick();
       },
     );
 
-    return { container, hitArea, text };
+    return container;
   }
 
   private bindResize(): void {

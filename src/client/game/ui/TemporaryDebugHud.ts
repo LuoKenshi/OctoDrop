@@ -1,7 +1,6 @@
-import { drawPanel, drawButton, enamel, reefFont, type Enamel } from './ReefStyle';
-import { configureTouchButton, onTouchLayout } from './TouchLayout';
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config/constants';
+import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
+import { ASSET_KEYS } from '../config/movementConfig';
 import type {
   GameplayEvents,
   RunResult,
@@ -9,6 +8,18 @@ import type {
   SessionSnapshot,
 } from '../contracts/playerTypes';
 import type { TypedEventBus } from '../core/EventBus';
+import {
+  createStatPill,
+  createStrokedText,
+  drawButton,
+  drawPanel,
+  drawReefProgressBar,
+  enamel,
+  PALETTE,
+  type Enamel,
+  type StatPillHandle,
+} from './ReefStyle';
+import { configureTouchButton, onTouchLayout } from './TouchLayout';
 
 export interface TemporaryDebugHudOptions {
   readonly scene: Phaser.Scene;
@@ -18,41 +29,54 @@ export interface TemporaryDebugHudOptions {
   readonly onPauseToggle: () => void;
   readonly onQuitToMenu: () => void;
   readonly onPracticeRetry: () => void;
+  readonly onDailyRetry?: () => void;
 }
 
-const ENDED_PANEL_WIDTH = 450;
-const ENDED_PANEL_HEIGHT = 278;
+const ENDED_PANEL_WIDTH = 446;
+const ENDED_PANEL_HEIGHT = 292;
 
-/**
- * In-Phaser gameplay HUD, opaque Pause menu (RESUME / QUIT with confirmation),
- * and bounded end-of-run summary panels ("GAME OVER" / "SURVIVED 60s" / "PRACTICE ENDED").
- */
+function persistRunStats(score: number, trash: number): { bestScore: number; totalTrash: number } {
+  try {
+    const prevBest = Number(window.localStorage.getItem('octodrop_best_score') ?? '0') || 0;
+    const prevTrash = Number(window.localStorage.getItem('octodrop_total_trash') ?? '0') || 0;
+    const bestScore = Math.max(prevBest, Math.floor(score));
+    const totalTrash = prevTrash + Math.max(0, Math.floor(trash));
+    window.localStorage.setItem('octodrop_best_score', String(bestScore));
+    window.localStorage.setItem('octodrop_total_trash', String(totalTrash));
+    return { bestScore, totalTrash };
+  } catch {
+    return { bestScore: Math.floor(score), totalTrash: Math.floor(trash) };
+  }
+}
+
 export class TemporaryDebugHud {
   private readonly root: Phaser.GameObjects.Container;
   private readonly statusBar: Phaser.GameObjects.Container;
-  private readonly timeValue: Phaser.GameObjects.Text;
-  private readonly scoreValue: Phaser.GameObjects.Text;
-  private readonly trashValue: Phaser.GameObjects.Text;
+  private readonly starPill: StatPillHandle;
+  private readonly bottlePill: StatPillHandle;
+  private readonly timerText: Phaser.GameObjects.Text;
   private practice = false;
   private readonly pauseBtn: Phaser.GameObjects.Container;
 
   private readonly pausedOverlay: Phaser.GameObjects.Container;
-  private readonly pauseMenuGroup: Phaser.GameObjects.Container;
-  private readonly quitConfirmGroup: Phaser.GameObjects.Container;
+  private readonly audioIcon: Phaser.GameObjects.Image;
 
   private readonly endedOverlay: Phaser.GameObjects.Container;
   private readonly endedBg: Phaser.GameObjects.Graphics;
   private readonly endedTitle: Phaser.GameObjects.Text;
-  private readonly endedScore: Phaser.GameObjects.Text;
-  private readonly endedKeyStats: Phaser.GameObjects.Text;
-  private readonly endedBreakdown: Phaser.GameObjects.Text;
-  private readonly endedMainMenuBtn: Phaser.GameObjects.Container;
-  private readonly endedRetryBtn: Phaser.GameObjects.Container;
+  private readonly endedStarPill: StatPillHandle;
+  private readonly endedBottlePill: StatPillHandle;
+  private readonly endedRankText: Phaser.GameObjects.Text;
+  private readonly endedReefLabel: Phaser.GameObjects.Text;
+  private readonly endedReefBar: Phaser.GameObjects.Graphics;
+  private readonly endedPlayAgainBtn: Phaser.GameObjects.Container;
+  private readonly endedShareBtn: Phaser.GameObjects.Container;
+  private readonly endedShareLabel: Phaser.GameObjects.Text;
 
   private readonly cleanups: Array<() => void> = [];
   private latestScore: ScoreSnapshot;
   private latestSession: SessionSnapshot;
-  private confirmingQuit = false;
+  private latestResult: RunResult | null = null;
   private exitRequested = false;
 
   constructor({
@@ -63,290 +87,175 @@ export class TemporaryDebugHud {
     onPauseToggle,
     onQuitToMenu,
     onPracticeRetry,
+    onDailyRetry,
   }: TemporaryDebugHudOptions) {
     const triggerQuit = (): void => {
-      if (this.exitRequested) {
-        return;
-      }
+      if (this.exitRequested) return;
       this.exitRequested = true;
       onQuitToMenu();
     };
 
     const triggerRetry = (): void => {
-      if (this.exitRequested) {
-        return;
-      }
+      if (this.exitRequested) return;
       this.exitRequested = true;
-      onPracticeRetry();
+      if (this.latestSession.mode === 'TUTORIAL') {
+        onPracticeRetry();
+      } else {
+        (onDailyRetry ?? onPracticeRetry)();
+      }
     };
 
     this.latestScore = initialScore;
     this.latestSession = initialSession;
+    this.practice = initialSession.tutorialSubMode === 'PRACTICE';
 
     this.root = scene.add.container(0, 0).setDepth(100);
 
-    this.statusBar = scene.add.container(10, 5);
-    const readout = (x: number, width: number, label: string, accent: number) => {
-      const bg = scene.add.graphics();
-      bg.fillStyle(0x052333, 0.94).fillRoundedRect(x, 0, width, 42, 11);
-      bg.lineStyle(1, accent).strokeRoundedRect(x, 0, width, 42, 11);
-      const heading = scene.add.text(x + 11, 3, label, {
-        fontFamily: reefFont, fontSize: '11px', fontStyle: 'bold', color: '#b9e5e4',
-      }).setResolution(RENDER_SCALE);
-      const value = scene.add.text(x + 10, 15, '', {
-        fontFamily: reefFont, fontSize: '20px', fontStyle: 'bold', color: '#fff5d8',
-      }).setResolution(RENDER_SCALE);
-      this.statusBar.add([bg, heading, value]);
-      return value;
-    };
-    const tutorial = initialSession.mode === 'TUTORIAL';
-    this.practice = initialSession.tutorialSubMode === 'PRACTICE';
-    this.timeValue = readout(0, 110, tutorial ? 'MODE' : 'TIME', 0x87d6cd);
-    this.scoreValue = readout(116, 84, 'SCORE', 0xe6bb72);
-    this.trashValue = readout(206, 78, 'TRASH', 0x87d6cd);
-    onTouchLayout(this.statusBar, minimum => {
-      this.statusBar.setScale(Math.max(1, Math.min(1.63, minimum / 54)));
+    // Top-left Star (Score) & Bottle (Trash) HUD pills
+    this.statusBar = scene.add.container(16, 30);
+    this.starPill = createStatPill(scene, 0, 0, 142, ASSET_KEYS.UI_STAR, 24, initialScore.score);
+    this.bottlePill = createStatPill(scene, 158, 0, 142, ASSET_KEYS.TRASH_BOTTLE, 24, initialScore.totalCollected);
+    this.statusBar.add([this.starPill.container, this.bottlePill.container]);
+    onTouchLayout(this.statusBar, (minimum) => {
+      this.statusBar.setScale(Math.max(1, Math.min(1.35, minimum / 56)));
     });
 
-    // Top-right Pause button (no Restart button in HUD)
-    this.pauseBtn = this.createActionButton(
+    // Top-right Countdown Timer + Circular Pause Button
+    this.timerText = createStrokedText(
       scene,
-      GAME_WIDTH - 52,
-      24,
-      80,
-      48,
-      enamel.deep,
-      'PAUSE',
+      GAME_WIDTH - 86,
+      30,
+      '0:60',
+      '32px',
+      PALETTE.whiteHex,
+      5,
+    ).setOrigin(1, 0.5);
+
+    this.pauseBtn = this.createIconCircleButton(
+      scene,
+      GAME_WIDTH - 42,
+      30,
+      46,
+      ASSET_KEYS.UI_PAUSE,
       onPauseToggle,
     );
 
-    // PAUSED overlay with full-viewport opaque scrim obscuring sharks & positions
+    // PAUSED MODAL
     this.pausedOverlay = scene.add.container(0, 0).setVisible(false);
     const pauseBackdrop = scene.add
-      .rectangle(
-        GAME_WIDTH / 2,
-        GAME_HEIGHT / 2,
-        GAME_WIDTH,
-        GAME_HEIGHT,
-        0x04131f,
-        0.93,
-      )
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x04131f, 0.72)
       .setInteractive();
     pauseBackdrop.on(
       Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN,
-      (
-        _pointer: Phaser.Input.Pointer,
-        _lx: number,
-        _ly: number,
-        event: Phaser.Types.Input.EventData,
-      ) => {
+      (_p: Phaser.Input.Pointer, _lx: number, _ly: number, event: Phaser.Types.Input.EventData) => {
         event.stopPropagation();
       },
     );
 
     const pausedPanel = scene.add.container(GAME_WIDTH / 2, GAME_HEIGHT / 2);
-    onTouchLayout(pausedPanel, minimum => pausedPanel.setScale(Math.max(1, Math.min(1.25, minimum / 64))));
+    onTouchLayout(pausedPanel, (minimum) => pausedPanel.setScale(Math.max(1, Math.min(1.22, minimum / 64))));
     const pausedBg = scene.add.graphics();
-    drawPanel(pausedBg, 412, 204);
-    pausedBg.lineStyle(1, 0x45697a).lineBetween(-158, -12, 158, -12);
+    drawPanel(pausedBg, 376, 274);
 
-    // Primary pause options: RESUME and QUIT
-    this.pauseMenuGroup = scene.add.container(0, 0);
-    const pausedTitle = scene.add
-      .text(0, -47, 'PAUSED', {
-        fontFamily: reefFont,
-        fontSize: '32px',
-        fontStyle: 'bold',
-        color: '#e7f6ff',
-      })
-      .setOrigin(0.5)
-      .setResolution(RENDER_SCALE);
-    const resumeBtn = this.createActionButton(
-      scene,
-      -68,
-      32,
-      118,
-      48,
-      enamel.honey,
-      'RESUME',
-      onPauseToggle,
-    );
-    const quitBtn = this.createActionButton(
-      scene,
-      68,
-      32,
-      118,
-      48,
-      enamel.deep,
-      'QUIT',
-      () => {
-        if (this.latestSession.mode === 'DAILY_CHALLENGE') {
-          this.setQuitConfirmation(true);
-          return;
-        }
-        triggerQuit();
-      },
-    );
-    this.pauseMenuGroup.add([pausedTitle, resumeBtn, quitBtn]);
+    const pausedTitle = createStrokedText(scene, 0, -96, 'PAUSED', '36px', PALETTE.whiteHex, 5).setOrigin(0.5);
+    const resumeCircleBtn = this.createIconCircleButton(scene, 0, -14, 86, ASSET_KEYS.UI_RESUME, onPauseToggle);
+    const restartCircleBtn = this.createIconCircleButton(scene, -92, 82, 56, ASSET_KEYS.UI_RESTART, triggerRetry);
+    const homeCircleBtn = this.createIconCircleButton(scene, 0, 82, 56, ASSET_KEYS.UI_HOME, triggerQuit);
 
-    // Brief confirmation before abandoning an active Daily Challenge
-    this.quitConfirmGroup = scene.add.container(0, 0).setVisible(false);
-    const confirmTitle = scene.add
-      .text(0, -54, 'QUIT DAILY CHALLENGE?', {
-        fontFamily: reefFont,
-        fontSize: '22px',
-        fontStyle: 'bold',
-        color: '#ff9b9b',
-      })
-      .setOrigin(0.5)
-      .setResolution(RENDER_SCALE);
-    const confirmSub = scene.add
-      .text(0, -1, 'Abandon this run and return to Main Menu?', {
-        fontFamily: reefFont,
-        fontSize: '16px',
-        color: '#e7f6ff',
-        align: 'center',
-        wordWrap: { width: 370 },
-      })
-      .setOrigin(0.5)
-      .setResolution(RENDER_SCALE);
-    const confirmQuitBtn = this.createActionButton(
-      scene,
-      -68,
-      53,
-      124,
-      48,
-      enamel.coral,
-      'CONFIRM QUIT',
-      triggerQuit,
-    );
-    const cancelQuitBtn = this.createActionButton(
-      scene,
-      68,
-      53,
-      116,
-      48,
-      enamel.honey,
-      'CANCEL',
-      () => {
-        this.setQuitConfirmation(false);
-      },
-    );
-    this.quitConfirmGroup.add([
-      confirmTitle,
-      confirmSub,
-      confirmQuitBtn,
-      cancelQuitBtn,
+    const initialAudioKey = scene.sound.mute ? ASSET_KEYS.UI_AUDIO_OFF : ASSET_KEYS.UI_AUDIO_ON;
+    const audioCircleBtn = this.createIconCircleButton(scene, 92, 82, 56, initialAudioKey, () => {
+      scene.sound.mute = !scene.sound.mute;
+      this.audioIcon.setTexture(scene.sound.mute ? ASSET_KEYS.UI_AUDIO_OFF : ASSET_KEYS.UI_AUDIO_ON);
+    });
+    this.audioIcon = audioCircleBtn.getAt(0) as Phaser.GameObjects.Image;
+
+    pausedPanel.add([
+      pausedBg,
+      pausedTitle,
+      resumeCircleBtn,
+      restartCircleBtn,
+      homeCircleBtn,
+      audioCircleBtn,
     ]);
-
-    pausedPanel.add([pausedBg, this.pauseMenuGroup, this.quitConfirmGroup]);
     this.pausedOverlay.add([pauseBackdrop, pausedPanel]);
 
-    // ENDED summary overlay (strictly bounded inside 400x242 panel)
+    // GAME OVER / ENDED MODAL
     this.endedOverlay = scene.add.container(0, 0).setVisible(false);
     const endedBackdrop = scene.add
-      .rectangle(
-        GAME_WIDTH / 2,
-        GAME_HEIGHT / 2,
-        GAME_WIDTH,
-        GAME_HEIGHT,
-        0x04131f,
-        0.69,
-      )
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x04131f, 0.72)
       .setInteractive();
     endedBackdrop.on(
       Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN,
-      (
-        _pointer: Phaser.Input.Pointer,
-        _lx: number,
-        _ly: number,
-        event: Phaser.Types.Input.EventData,
-      ) => {
+      (_p: Phaser.Input.Pointer, _lx: number, _ly: number, event: Phaser.Types.Input.EventData) => {
         event.stopPropagation();
       },
     );
 
-    const endedPanel = scene.add.container(
-      GAME_WIDTH / 2,
-      GAME_HEIGHT / 2 - 4,
-    );
-    onTouchLayout(endedPanel, minimum => endedPanel.setScale(Math.max(1, Math.min(1.23, minimum / 64))));
+    const endedPanel = scene.add.container(GAME_WIDTH / 2, GAME_HEIGHT / 2);
+    onTouchLayout(endedPanel, (minimum) => endedPanel.setScale(Math.max(1, Math.min(1.2, minimum / 64))));
     this.endedBg = scene.add.graphics();
-    this.endedTitle = scene.add
-      .text(0, -103, '', {
-        fontFamily: reefFont,
-        fontSize: '28px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-        align: 'center',
-      })
-      .setOrigin(0.5)
-      .setResolution(RENDER_SCALE);
+    drawPanel(this.endedBg, ENDED_PANEL_WIDTH, ENDED_PANEL_HEIGHT);
 
-    this.endedScore = scene.add.text(0, -54, '', {
-      fontFamily: reefFont, fontSize: '32px', fontStyle: 'bold', color: '#ffda89',
-    }).setOrigin(0.5).setResolution(RENDER_SCALE);
-    this.endedKeyStats = scene.add
-      .text(0, -14, '', {
-        fontFamily: reefFont,
-        fontSize: '14px',
-        fontStyle: 'bold',
-        color: '#e7f6ff',
-        align: 'center',
-        lineSpacing: 6,
-        wordWrap: { width: ENDED_PANEL_WIDTH - 44 },
-      })
-      .setOrigin(0.5)
-      .setResolution(RENDER_SCALE);
-
-    this.endedBreakdown = scene.add
-      .text(0, 31, '', {
-        fontFamily: reefFont,
-        fontSize: '16px',
-        color: '#b7dff2',
-        align: 'center',
-        lineSpacing: 6,
-        wordWrap: { width: ENDED_PANEL_WIDTH - 44 },
-      })
-      .setOrigin(0.5)
-      .setResolution(RENDER_SCALE);
-
-    this.endedMainMenuBtn = this.createActionButton(
+    const endedHomeBtn = this.createIconCircleButton(
       scene,
-      0,
-      98,
-      164,
-      48,
-      enamel.honey,
-      'MAIN MENU',
+      ENDED_PANEL_WIDTH / 2 - 30,
+      -ENDED_PANEL_HEIGHT / 2 + 30,
+      36,
+      ASSET_KEYS.UI_HOME,
       triggerQuit,
     );
 
-    this.endedRetryBtn = this.createActionButton(
+    this.endedTitle = createStrokedText(scene, 0, -104, 'GAME OVER', '36px', PALETTE.whiteHex, 5).setOrigin(0.5);
+
+    this.endedStarPill = createStatPill(scene, -166, -44, 148, ASSET_KEYS.UI_STAR, 24, 0);
+    this.endedBottlePill = createStatPill(scene, 18, -44, 148, ASSET_KEYS.TRASH_BOTTLE, 24, 0);
+
+    this.endedRankText = createStrokedText(scene, 0, 6, 'DAILY RANK : #1', '22px', PALETTE.whiteHex, 4).setOrigin(0.5);
+    this.endedReefLabel = createStrokedText(scene, 0, 34, "TODAY'S REEF : 60% CLEANED", '13px', PALETTE.whiteHex, 3).setOrigin(0.5);
+    this.endedReefBar = scene.add.graphics();
+    this.endedReefBar.setPosition(0, 54);
+    drawReefProgressBar(this.endedReefBar, 276, 14, 60);
+
+    this.endedPlayAgainBtn = this.createActionButton(
       scene,
-      -82,
-      98,
-      146,
-      48,
+      -96,
+      102,
+      168,
+      46,
       enamel.honey,
-      'RETRY PRACTICE',
+      'PLAY AGAIN',
       triggerRetry,
     );
-    this.endedRetryBtn.setVisible(false);
+
+    this.endedShareBtn = this.createActionButton(
+      scene,
+      96,
+      102,
+      168,
+      46,
+      enamel.honey,
+      'SHARE',
+      () => this.handleShareScore(),
+    );
+    this.endedShareLabel = this.endedShareBtn.getAt(1) as Phaser.GameObjects.Text;
 
     endedPanel.add([
       this.endedBg,
+      endedHomeBtn,
       this.endedTitle,
-      this.endedScore,
-      this.endedKeyStats,
-      this.endedBreakdown,
-      this.endedRetryBtn,
-      this.endedMainMenuBtn,
+      this.endedStarPill.container,
+      this.endedBottlePill.container,
+      this.endedRankText,
+      this.endedReefLabel,
+      this.endedReefBar,
+      this.endedPlayAgainBtn,
+      this.endedShareBtn,
     ]);
     this.endedOverlay.add([endedBackdrop, endedPanel]);
 
     this.root.add([
       this.statusBar,
+      this.timerText,
       this.pauseBtn,
       this.pausedOverlay,
       this.endedOverlay,
@@ -354,74 +263,85 @@ export class TemporaryDebugHud {
 
     this.syncUiState();
 
-    const unsubScore = eventBus.on('score:changed', (snapshot) => {
-      this.latestScore = snapshot;
-      this.renderStatusBar();
-    });
-
-    const unsubTimer = eventBus.on('session:timerChanged', (timer) => {
-      this.latestSession = {
-        ...this.latestSession,
-        elapsedMs: timer.elapsedMs,
-        remainingMs: timer.remainingMs,
-      };
-      this.renderStatusBar();
-    });
-
-    const unsubStarted = eventBus.on('session:started', (session) => {
-      this.latestSession = session;
-      this.setQuitConfirmation(false);
-      this.syncUiState();
-    });
-
-    const unsubPaused = eventBus.on('session:paused', (session) => {
-      this.latestSession = session;
-      this.setQuitConfirmation(false);
-      this.syncUiState();
-    });
-
-    const unsubResumed = eventBus.on('session:resumed', (session) => {
-      this.latestSession = session;
-      this.setQuitConfirmation(false);
-      this.syncUiState();
-    });
-
-    const unsubEnded = eventBus.on('session:ended', (payload) => {
-      this.latestSession = payload.session;
-      this.latestScore = payload.score;
-      this.setQuitConfirmation(false);
-      this.renderEndedOverlay(payload.result);
-      this.syncUiState();
-    });
-
-    const unsubReset = eventBus.on('session:reset', (payload) => {
-      this.latestSession = payload.session;
-      this.latestScore = payload.score;
-      this.setQuitConfirmation(false);
-      this.syncUiState();
-    });
-
     this.cleanups.push(
       eventBus.on('tutorial:stepChanged', ({ step }) => {
         this.practice = step === 'FREE_PRACTICE';
         this.renderStatusBar();
       }),
-      unsubScore,
-      unsubTimer,
-      unsubStarted,
-      unsubPaused,
-      unsubResumed,
-      unsubEnded,
-      unsubReset,
+      eventBus.on('score:changed', (snapshot) => {
+        this.latestScore = snapshot;
+        this.renderStatusBar();
+      }),
+      eventBus.on('session:timerChanged', (timer) => {
+        this.latestSession = {
+          ...this.latestSession,
+          elapsedMs: timer.elapsedMs,
+          remainingMs: timer.remainingMs,
+        };
+        this.renderStatusBar();
+      }),
+      eventBus.on('session:started', (session) => {
+        this.latestSession = session;
+        this.syncUiState();
+      }),
+      eventBus.on('session:paused', (session) => {
+        this.latestSession = session;
+        this.syncUiState();
+      }),
+      eventBus.on('session:resumed', (session) => {
+        this.latestSession = session;
+        this.syncUiState();
+      }),
+      eventBus.on('session:ended', (payload) => {
+        this.latestSession = payload.session;
+        this.latestScore = payload.score;
+        this.latestResult = payload.result;
+        this.renderEndedOverlay(payload.result);
+        this.syncUiState();
+      }),
+      eventBus.on('session:reset', (payload) => {
+        this.latestSession = payload.session;
+        this.latestScore = payload.score;
+        this.syncUiState();
+      }),
     );
   }
 
-  private setQuitConfirmation(confirming: boolean): void {
-    this.confirmingQuit = confirming;
-    this.pauseMenuGroup.setVisible(!this.confirmingQuit);
-    this.quitConfirmGroup.setVisible(this.confirmingQuit);
-  }
+  private createIconCircleButton(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    diameter: number,
+    iconKey: string,
+    onClick: () => void,
+  ): Phaser.GameObjects.Container {
+    const container = scene.add.container(x, y);
+    const radius = diameter / 2;
+    const icon = scene.add.image(0, 0, iconKey).setDisplaySize(diameter, diameter);
+    container.add(icon);
+    container.setSize(diameter, diameter);
+    container.setInteractive({
+      hitArea: new Phaser.Geom.Circle(radius, radius, radius + 4),
+      hitAreaCallback: Phaser.Geom.Circle.Contains,
+      useHandCursor: true,
+    });
 
+    container.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => {
+      container.setScale(1.06);
+    });
+    container.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => {
+      container.setScale(1);
+    });
+    container.on(
+      Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN,
+      (_p: Phaser.Input.Pointer, _lx: number, _ly: number, event: Phaser.Types.Input.EventData) => {
+        event.stopPropagation();
+        onClick();
+      },
+    );
+
+    return container;
+  }
   private createActionButton(
     scene: Phaser.Scene,
     x: number,
@@ -436,27 +356,14 @@ export class TemporaryDebugHud {
     const bg = scene.add.graphics();
     drawButton(bg, width, height, tone);
 
-    const text = scene.add
-      .text(0, 0, label, {
-        fontFamily: reefFont,
-        fontSize: '16px',
-        fontStyle: 'bold',
-        color: tone.ink,
-      })
-      .setOrigin(0.5)
-      .setResolution(RENDER_SCALE);
+    const text = createStrokedText(scene, 0, 0, label, '22px', tone.ink, 4).setOrigin(0.5);
 
     container.add([bg, text]);
-    configureTouchButton(container, bg, text, width, height, label === 'PAUSE');
+    configureTouchButton(container, bg, text, width, height, false);
 
     container.on(
       Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN,
-      (
-        _pointer: Phaser.Input.Pointer,
-        _lx: number,
-        _ly: number,
-        event: Phaser.Types.Input.EventData,
-      ) => {
+      (_p: Phaser.Input.Pointer, _lx: number, _ly: number, event: Phaser.Types.Input.EventData) => {
         event.stopPropagation();
         onClick();
       },
@@ -465,59 +372,65 @@ export class TemporaryDebugHud {
     return container;
   }
 
+  private handleShareScore(): void {
+    const score = this.latestResult?.score ?? this.latestScore.score;
+    const trash = this.latestResult?.totalCollected ?? this.latestScore.totalCollected;
+    const summary = `Octo Drop - Score: ${score} | Trash Collected: ${trash}`;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(summary).catch(() => undefined);
+    }
+    this.endedShareLabel.setText('COPIED!');
+    window.setTimeout(() => {
+      if (this.endedShareLabel.scene) {
+        this.endedShareLabel.setText('SHARE');
+      }
+    }, 1800);
+  }
+
   private syncUiState(): void {
     const { phase } = this.latestSession;
+    const active = phase === 'ACTIVE';
     this.pausedOverlay.setVisible(phase === 'PAUSED');
     this.endedOverlay.setVisible(phase === 'ENDED');
-    this.pauseBtn.setVisible(phase === 'ACTIVE');
-    this.statusBar.setVisible(phase === 'ACTIVE');
+    this.pauseBtn.setVisible(active);
+    this.timerText.setVisible(active);
+    this.statusBar.setVisible(active);
 
     this.renderStatusBar();
   }
 
   private renderStatusBar(): void {
     const isTutorial = this.latestSession.mode === 'TUTORIAL';
-    const time = `${(this.latestSession.remainingMs / 1000).toFixed(1)}s`;
-    this.timeValue.setText(isTutorial ? (this.practice ? 'Practice' : 'Guided') : time);
-    this.scoreValue.setText(String(this.latestScore.score));
-    this.trashValue.setText(String(this.latestScore.totalCollected));
+    const totalSeconds = Math.max(0, Math.ceil(this.latestSession.remainingMs / 1000));
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = String(totalSeconds % 60).padStart(2, '0');
+
+    this.timerText.setText(isTutorial ? (this.practice ? 'PRACTICE' : 'TUTORIAL') : `${mins}:${secs}`);
+    this.starPill.setValue(this.latestScore.score);
+    this.bottlePill.setValue(this.latestScore.totalCollected);
   }
 
   private renderEndedOverlay(result: RunResult): void {
     const isPractice = result.mode === 'TUTORIAL';
     const survived = result.endReason === 'time_expired';
-    const borderColor = isPractice
-      ? 0x7dd8ff
-      : survived
-        ? 0x4be3ac
-        : 0xff6b6b;
-
-    drawPanel(this.endedBg, ENDED_PANEL_WIDTH, ENDED_PANEL_HEIGHT, borderColor);
-    this.endedBg.lineStyle(1, 0x426675).lineBetween(-170, 1, 170, 1);
 
     if (isPractice) {
       this.endedTitle.setText('PRACTICE ENDED');
-      this.endedTitle.setColor('#7dd8ff');
-      this.endedRetryBtn.setVisible(true);
-      this.endedRetryBtn.setPosition(-82, 98);
-      this.endedMainMenuBtn.setPosition(86, 98);
     } else {
       this.endedTitle.setText(survived ? 'SURVIVED 60s' : 'GAME OVER');
-      this.endedTitle.setColor(survived ? '#6ff7c6' : '#ff7b7b');
-      this.endedRetryBtn.setVisible(false);
-      this.endedMainMenuBtn.setPosition(0, 98);
     }
 
-    const survivalSec = (result.elapsedMs / 1000).toFixed(1);
-    this.endedScore.setText(`${result.score} points`);
-    this.endedKeyStats.setText(`${survivalSec}s survived    \u2022    ${result.totalCollected} trash collected`);
+    const stats = isPractice
+      ? { bestScore: result.score, totalTrash: result.totalCollected }
+      : persistRunStats(result.score, result.totalCollected);
 
-    this.endedBreakdown.setText(
-      [
-        `Bottles: ${result.bottlesCollected}     Rings: ${result.ringsCollected}`,
-        `Cans: ${result.cansCollected}        Gears: ${result.gearsCollected}`,
-      ].join('\n'),
-    );
+    const reefPercent = Math.min(100, Math.max(20, Math.round(stats.totalTrash / 25)));
+
+    this.endedStarPill.setValue(result.score);
+    this.endedBottlePill.setValue(result.totalCollected);
+    this.endedRankText.setText(isPractice ? 'MODE : PRACTICE' : 'DAILY RANK : #1');
+    this.endedReefLabel.setText(`TODAY'S REEF : ${reefPercent}% CLEANED`);
+    drawReefProgressBar(this.endedReefBar, 276, 14, reefPercent);
   }
 
   destroy(): void {
