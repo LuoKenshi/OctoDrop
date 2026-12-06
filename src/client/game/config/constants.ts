@@ -9,14 +9,23 @@ export const GAME_HEIGHT = 393;
  */
 export const RENDER_SCALE = 2;
 
+/**
+ * Extra text texture oversampling so scaled HUD/menu labels stay sharp on high-DPI displays
+ * and enlarged touch controls without blurring rasterized glyph textures.
+ */
+export const SHARP_TEXT_RESOLUTION = 3;
+
 export const SESSION_DURATION_MS = 60_000;
 
 export const DEFAULT_DEV_SEED = 'octo-drop-dev-seed-01';
 
-export const ASSET_PATHS = {
+export const MENU_ASSET_PATHS = {
   [ASSET_KEYS.BACKGROUND_MENU]: './assets/backgrounds/background.webp',
-  [ASSET_KEYS.BACKGROUND_PLAY]: './assets/backgrounds/play-screen.webp',
   [ASSET_KEYS.UI_TITLE]: './assets/ui/title.webp',
+} as const;
+
+export const GAMEPLAY_ASSET_PATHS = {
+  [ASSET_KEYS.BACKGROUND_PLAY]: './assets/backgrounds/play-screen.webp',
   [ASSET_KEYS.OCTOPUS_IDLE]: './assets/gameplay/octopus-idle.png',
   [ASSET_KEYS.OCTOPUS_FLAT]: './assets/gameplay/octopus-flat.png',
   [ASSET_KEYS.OCTOPUS_EXTENDED]: './assets/gameplay/octopus-extended.png',
@@ -27,6 +36,11 @@ export const ASSET_PATHS = {
   [ASSET_KEYS.TRASH_GEAR]: './assets/gameplay/trash-gear.png',
   [ASSET_KEYS.SHARK_CLOSED]: './assets/gameplay/shark-closed-mouth.png',
   [ASSET_KEYS.SHARK_OPEN]: './assets/gameplay/shark-open-mouth.png',
+} as const;
+
+export const ASSET_PATHS = {
+  ...MENU_ASSET_PATHS,
+  ...GAMEPLAY_ASSET_PATHS,
 } as const;
 
 export const SCENE_KEYS = {

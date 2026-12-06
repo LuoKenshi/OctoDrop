@@ -1,7 +1,7 @@
-import { drawPanel, drawButton, enamel, reefFont } from './ReefStyle';
+import { drawPanel, drawButton, enamel, reefFont, TEXT_RESOLUTION } from './ReefStyle';
 import { configureTouchButton, onTouchLayout } from './TouchLayout';
 import Phaser from 'phaser';
-import { GAME_WIDTH, RENDER_SCALE } from '../config/constants';
+import { GAME_WIDTH } from '../config/constants';
 import type { TutorialStepPayload } from '../contracts/playerTypes';
 
 export interface TutorialOverlayOptions {
@@ -49,7 +49,7 @@ export class TutorialOverlay {
         align: 'center',
       })
       .setOrigin(0.5)
-      .setResolution(RENDER_SCALE);
+      .setResolution(TEXT_RESOLUTION);
 
     this.instructionText = scene.add
       .text(0, 9, '', {
@@ -60,7 +60,7 @@ export class TutorialOverlay {
         wordWrap: { width: BANNER_WIDTH - 28 },
       })
       .setOrigin(0.5)
-      .setResolution(RENDER_SCALE);
+      .setResolution(TEXT_RESOLUTION);
 
     this.bannerContainer.add([
       this.bannerBg,
@@ -123,7 +123,7 @@ export class TutorialOverlay {
         color: '#e7f6ff',
       })
       .setOrigin(0.5)
-      .setResolution(RENDER_SCALE);
+      .setResolution(TEXT_RESOLUTION);
 
     container.add([bg, label]);
     configureTouchButton(container, bg, label, width, height, true);

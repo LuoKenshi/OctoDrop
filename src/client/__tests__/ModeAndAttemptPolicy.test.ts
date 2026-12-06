@@ -5,13 +5,13 @@ import {
   getModeConfig,
 } from '../game/config/modeConfig';
 import {
-  DevelopmentUnlimitedAttemptPolicy,
   UnavailableLeaderboardProvider,
+  UnlimitedDailyAttemptPolicy,
 } from '../game/contracts/attemptPolicy';
 import { ScoreManager } from '../game/systems/ScoreManager';
 import { SessionStateManager } from '../game/systems/SessionStateManager';
 
-describe('Gameplay mode separation, attempt policy, and leaderboard readiness', () => {
+describe('Gameplay mode separation, unlimited daily policy, and leaderboard readiness', () => {
   it('keeps daily challenge and tutorial mode configurations strictly separated', () => {
     const daily = getModeConfig('DAILY_CHALLENGE');
     const tutorial = getModeConfig('TUTORIAL');
@@ -20,9 +20,9 @@ describe('Gameplay mode separation, attempt policy, and leaderboard readiness', 
     expect(daily.durationMs).toBe(60_000);
     expect(daily.hasTimeLimit).toBe(true);
     expect(daily.scoreSubmissionEligible).toBe(true);
-    expect(daily.consumesDailyAttempt).toBe(true);
+    expect(daily.consumesDailyAttempt).toBe(false);
     expect(daily.allowPlayerRestart).toBe(false);
-    expect(daily.allowEndRetry).toBe(false);
+    expect(daily.allowEndRetry).toBe(true);
 
     expect(tutorial).toEqual(TUTORIAL_MODE_CONFIG);
     expect(tutorial.durationMs).toBeNull();
@@ -68,13 +68,14 @@ describe('Gameplay mode separation, attempt policy, and leaderboard readiness', 
     expect(session.getRunResult()).toBeNull();
   });
 
-  it('keeps daily attempts unlimited during development and returns empty unavailable leaderboards', async () => {
-    const policy = new DevelopmentUnlimitedAttemptPolicy();
+  it('keeps daily attempts unlimited and returns an honest offline leaderboard snapshot', async () => {
+    const policy = new UnlimitedDailyAttemptPolicy();
     const dailyEligibility = policy.checkEligibility(
       'octo-drop-utc-2026-12-03',
       'DAILY_CHALLENGE',
     );
     expect(dailyEligibility.eligible).toBe(true);
+    expect(dailyEligibility.attemptsRemaining).toBeNull();
 
     const leaderboard = new UnavailableLeaderboardProvider();
     const snapshot = await leaderboard.fetchDailyLeaderboard(
@@ -82,6 +83,6 @@ describe('Gameplay mode separation, attempt policy, and leaderboard readiness', 
     );
     expect(snapshot.available).toBe(false);
     expect(snapshot.entries).toEqual([]);
-    expect(snapshot.statusMessage).toContain('not available yet');
+    expect(snapshot.statusMessage).toContain('offline');
   });
 });

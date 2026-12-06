@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
+import { SHARP_TEXT_RESOLUTION } from '../config/constants';
 
 export const reefFont = '"Trebuchet MS", system-ui, sans-serif';
+export const TEXT_RESOLUTION = SHARP_TEXT_RESOLUTION;
 
 export const enamel = {
   honey: { face: 0xffc55e, rim: 0xffe5a2, ink: '#182c38' },

@@ -1,3 +1,4 @@
+import type { ShareRunResponse } from '../../../shared/api';
 import Phaser from 'phaser';
 import {
   GAME_HEIGHT,
@@ -16,8 +17,17 @@ import type {
   SessionEndReason,
 } from '../contracts/playerTypes';
 import type { TypedEventBus } from '../core/EventBus';
+import {
+  getMissingAssetEntries,
+  queueAssetBatch,
+} from '../core/AssetPreloader';
 import { createPracticeSeed } from '../core/PracticeSeed';
 import { OctopusPlayer } from '../entities/OctopusPlayer';
+import {
+  detectInitialInputModality,
+  isHybridTouchDevice,
+  shouldShowTouchControlsInitially,
+} from '../input/InputCapabilities';
 import type { InputController } from '../input/InputController';
 import type { SessionStateManager } from '../systems/SessionStateManager';
 import {
@@ -27,6 +37,7 @@ import {
 import { TrashManager } from '../systems/TrashManager';
 import { TutorialStateMachine } from '../systems/TutorialStateMachine';
 import { DebugHitboxOverlay } from '../ui/DebugHitboxOverlay';
+import { reefFont, TEXT_RESOLUTION } from '../ui/ReefStyle';
 import { TemporaryDebugHud } from '../ui/TemporaryDebugHud';
 import { TemporaryTouchControls } from '../ui/TemporaryTouchControls';
 import { TutorialOverlay } from '../ui/TutorialOverlay';
@@ -49,22 +60,15 @@ export interface PlaySceneDependencies {
   readonly onPauseToggleRequested: () => void;
   readonly onQuitToMenuRequested: () => void;
   readonly onPracticeRetryRequested: () => void;
+  readonly onPlayAgainRequested?: () => void;
+  readonly onRetrySubmissionRequested?: () => void;
+  readonly onShareRequested?: () => Promise<ShareRunResponse>;
   readonly onPracticeModeEntered: () => void;
   readonly onSessionEndRequested: (
     reason: SessionEndReason,
     sharkInfo?: SharkCollisionInfo,
   ) => void;
-}
-
-function detectInitialInputModality(): InputModality {
-  if (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(pointer: coarse)').matches
-  ) {
-    return 'touch';
-  }
-  return 'keyboard';
+  readonly onAssetLoadError?: (error: Error) => void;
 }
 
 export class PlayScene extends Phaser.Scene {
@@ -80,8 +84,14 @@ export class PlayScene extends Phaser.Scene {
   private readonly onPauseToggleRequested: () => void;
   private readonly onQuitToMenuRequested: () => void;
   private readonly onPracticeRetryRequested: () => void;
+  private readonly onPlayAgainRequested: (() => void) | undefined;
+  private readonly onRetrySubmissionRequested: (() => void) | undefined;
+  private readonly onShareRequested:
+    | (() => Promise<ShareRunResponse>)
+    | undefined;
   private readonly onPracticeModeEntered: () => void;
   private readonly onSessionEndRequested: PlaySceneDependencies['onSessionEndRequested'];
+  private readonly onAssetLoadError: ((error: Error) => void) | undefined;
 
   private player: OctopusPlayer | null = null;
   private trashManager: TrashManager | null = null;
@@ -112,11 +122,102 @@ export class PlayScene extends Phaser.Scene {
     this.onPauseToggleRequested = deps.onPauseToggleRequested;
     this.onQuitToMenuRequested = deps.onQuitToMenuRequested;
     this.onPracticeRetryRequested = deps.onPracticeRetryRequested;
+    this.onPlayAgainRequested = deps.onPlayAgainRequested;
+    this.onRetrySubmissionRequested = deps.onRetrySubmissionRequested;
+    this.onShareRequested = deps.onShareRequested;
     this.onPracticeModeEntered = deps.onPracticeModeEntered;
     this.onSessionEndRequested = deps.onSessionEndRequested;
+    this.onAssetLoadError = deps.onAssetLoadError;
+  }
+
+  preload(): void {
+    const queued = queueAssetBatch(this, 'gameplay');
+    if (queued === 0) {
+      return;
+    }
+
+    this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE);
+    const barWidth = 260;
+    const barHeight = 14;
+    const bg = this.add.graphics().setDepth(200);
+    bg.fillStyle(0x061826, 0.96).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    const barTrack = this.add.graphics().setDepth(201);
+    barTrack.fillStyle(0x0b293b, 1).fillRoundedRect(
+      GAME_WIDTH / 2 - barWidth / 2,
+      GAME_HEIGHT / 2 + 6,
+      barWidth,
+      barHeight,
+      7,
+    );
+    barTrack.lineStyle(1.5, 0x81d7cc, 0.85).strokeRoundedRect(
+      GAME_WIDTH / 2 - barWidth / 2,
+      GAME_HEIGHT / 2 + 6,
+      barWidth,
+      barHeight,
+      7,
+    );
+    const barFill = this.add.graphics().setDepth(202);
+    const label = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 18, 'Loading reef gameplay...', {
+        fontFamily: reefFont,
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#e7f6ff',
+      })
+      .setOrigin(0.5)
+      .setResolution(TEXT_RESOLUTION)
+      .setDepth(202);
+
+    const drawProgress = (value: number): void => {
+      const clamped = Math.max(0, Math.min(1, value));
+      const fillWidth = Math.max(8, (barWidth - 4) * clamped);
+      barFill.clear();
+      barFill
+        .fillStyle(0xffc55e, 1)
+        .fillRoundedRect(
+          GAME_WIDTH / 2 - barWidth / 2 + 2,
+          GAME_HEIGHT / 2 + 8,
+          fillWidth,
+          barHeight - 4,
+          5,
+        );
+      label.setText(`Loading reef gameplay... ${Math.round(clamped * 100)}%`);
+    };
+
+    drawProgress(0);
+    const failedFiles: string[] = [];
+    const onProgress = (value: number): void => drawProgress(value);
+    const onFileError = (file: Phaser.Loader.File): void => {
+      failedFiles.push(file.key);
+    };
+
+    this.load.on(Phaser.Loader.Events.PROGRESS, onProgress);
+    this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, onFileError);
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      this.load.off(Phaser.Loader.Events.PROGRESS, onProgress);
+      this.load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onFileError);
+      bg.destroy();
+      barTrack.destroy();
+      barFill.destroy();
+      label.destroy();
+      if (failedFiles.length > 0) {
+        this.onAssetLoadError?.(
+          new Error(`Failed to load gameplay assets: ${failedFiles.join(', ')}`),
+        );
+      }
+    });
   }
 
   create(): void {
+    const missingGameplay = getMissingAssetEntries(this, 'gameplay');
+    if (missingGameplay.length > 0) {
+      this.onAssetLoadError?.(
+        new Error(
+          `Missing gameplay assets: ${missingGameplay.map(([k]) => k).join(', ')}`,
+        ),
+      );
+      return;
+    }
     this.destroyed = false;
     this.tornDown = false;
     this.cleanupListeners = [];
@@ -173,8 +274,10 @@ export class PlayScene extends Phaser.Scene {
         inputController: this.inputController,
         eventBus: this.eventBus,
         initiallyActive: this.sessionStateManager.isActive(),
+        initiallyVisible: shouldShowTouchControlsInitially(),
         onControlActivated: (wasTouch) => {
           if (wasTouch) {
+            this.touchControls?.setControlsVisible(true);
             this.updateTutorialInputModality('touch');
           }
         },
@@ -190,6 +293,15 @@ export class PlayScene extends Phaser.Scene {
         onPauseToggle: this.onPauseToggleRequested,
         onQuitToMenu: this.onQuitToMenuRequested,
         onPracticeRetry: this.onPracticeRetryRequested,
+        ...(this.onPlayAgainRequested
+          ? { onPlayAgain: this.onPlayAgainRequested }
+          : {}),
+        ...(this.onRetrySubmissionRequested
+          ? { onRetrySubmission: this.onRetrySubmissionRequested }
+          : {}),
+        ...(this.onShareRequested
+          ? { onShareRun: this.onShareRequested }
+          : {}),
       });
     }
 
@@ -487,6 +599,13 @@ export class PlayScene extends Phaser.Scene {
     this.onSessionEndRequested('shark_collision', info);
   }
 
+  private handleKeyboardGameplayActivity(): void {
+    this.updateTutorialInputModality('keyboard');
+    if (isHybridTouchDevice() && this.touchControls?.isControlsVisible()) {
+      this.touchControls.setControlsVisible(false);
+    }
+  }
+
   private updateTutorialInputModality(modality: InputModality): void {
     if (!this.tutorialStateMachine) {
       return;
@@ -548,24 +667,24 @@ export class PlayScene extends Phaser.Scene {
       switch (event.code) {
         case 'KeyA':
         case 'ArrowLeft':
-          this.updateTutorialInputModality('keyboard');
+          this.handleKeyboardGameplayActivity();
           this.inputController.setKeyboardHorizontal('left', true);
           break;
         case 'KeyD':
         case 'ArrowRight':
-          this.updateTutorialInputModality('keyboard');
+          this.handleKeyboardGameplayActivity();
           this.inputController.setKeyboardHorizontal('right', true);
           break;
         case 'Space':
           event.preventDefault();
-          this.updateTutorialInputModality('keyboard');
+          this.handleKeyboardGameplayActivity();
           if (!event.repeat) {
             this.inputController.queueBoost();
           }
           break;
         case 'ShiftLeft':
         case 'ShiftRight':
-          this.updateTutorialInputModality('keyboard');
+          this.handleKeyboardGameplayActivity();
           if (!event.repeat) {
             this.inputController.queueDash();
           }
@@ -611,6 +730,7 @@ export class PlayScene extends Phaser.Scene {
         return;
       }
       if (pointer.wasTouch) {
+        this.touchControls?.setControlsVisible(true);
         this.updateTutorialInputModality('touch');
       }
       this.inputController.queueBoost();

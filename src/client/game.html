@@ -6,6 +6,8 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, viewport-fit=cover"
     />
+    <link rel="preload" as="image" href="./assets/backgrounds/background.webp" />
+    <link rel="preload" as="image" href="./assets/ui/title.webp" />
     <link rel="stylesheet" href="game.css" />
     <title>Octo Drop</title>
   </head>
@@ -14,6 +16,24 @@
     <main class="game-viewport">
       <div class="display-area" id="display-area">
         <div id="game-root" class="phaser-host"></div>
+        <div class="boot-loader" id="boot-loader" role="status" aria-live="polite">
+          <div class="boot-loader-card">
+            <img
+              class="boot-logo"
+              src="./assets/ui/title.webp"
+              width="325"
+              height="153"
+              alt="Octo Drop"
+            />
+            <div class="boot-progress-track" aria-hidden="true">
+              <div class="boot-progress-fill is-indeterminate" id="boot-progress-fill"></div>
+            </div>
+            <p class="boot-status" id="boot-status">Preparing the reef...</p>
+            <button class="boot-retry" id="boot-retry" type="button" hidden>
+              Retry Loading
+            </button>
+          </div>
+        </div>
         <button id="rotate-screen" hidden type="button" aria-label="Manual landscape" title="Toggle manual landscape" aria-pressed="false">
           <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="7.5" y="4" width="9" height="16" rx="2" transform="rotate(38 12 12)" />

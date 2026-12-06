@@ -1,50 +1,30 @@
-:root {
-  color-scheme: dark;
-}
-
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
 html,
 body {
-  margin: 0;
-  padding: 0;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  overscroll-behavior: none;
   background-color: #061826;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica,
+    Arial, sans-serif;
 }
 
 .game-viewport {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
-    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-  overflow: hidden;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.phaser-host {
-  display: block;
+  position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  touch-action: none;
-}
-
-.phaser-host canvas {
-  display: block;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #061826;
 }
 
 .display-area {
@@ -53,6 +33,21 @@ body {
   height: 100%;
   overflow: hidden;
   container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phaser-host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #061826;
+  touch-action: none;
 }
 
 .phaser-host[data-rotated] {
@@ -61,23 +56,109 @@ body {
   top: 50%;
   width: 100cqh;
   height: 100cqw;
-  transform: translate(-50%, -50%);
-  overflow: visible;
+  transform: translate(-50%, -50%) rotate(90deg);
 }
 
-.phaser-host[data-rotated] canvas {
+.phaser-host canvas {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Lightweight underwater HTML/CSS loading overlay visible prior to Phaser menu mount. */
+.boot-loader {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  /* Phaser's inline centering margins use the rotated bounding rectangle. */
-  margin: 0 !important;
-  transform: translate(-50%, -50%) rotate(90deg);
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 25%, #114767 0%, #09273c 55%, #061826 100%);
+  color: #e7f6ff;
+  transition: opacity 0.18s ease-out;
+}
+
+.boot-loader[hidden] {
+  display: none;
+}
+
+.boot-loader.is-ready {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.boot-loader-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(340px, 86vw);
+  text-align: center;
+}
+
+.boot-logo {
+  width: min(280px, 72vw);
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.55));
+}
+
+.boot-progress-track {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(5, 22, 34, 0.85);
+  border: 1.5px solid rgba(129, 215, 204, 0.72);
+  overflow: hidden;
+}
+
+.boot-progress-fill {
+  width: 18%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4ec6c0 0%, #ffc55e 100%);
+  transition: width 0.12s ease-out;
+}
+
+.boot-progress-fill.is-indeterminate {
+  width: 34%;
+  animation: bootSlide 1.1s ease-in-out infinite;
+}
+
+@keyframes bootSlide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(310%);
+  }
+}
+
+.boot-status {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #bfe8f7;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.boot-retry {
+  padding: 9px 22px;
+  border-radius: 999px;
+  border: 2px solid #ffe5a2;
+  background: #ffc55e;
+  color: #182c38;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 #rotate-screen {
   display: none;
-  position: absolute;
-  z-index: 2;
+  position: fixed;
+  z-index: 4;
   left: 4px;
   top: 50%;
   transform: translateY(-50%);
@@ -93,8 +174,8 @@ body {
   touch-action: manipulation;
 }
 
-@media (any-pointer: coarse) {
-  #rotate-screen:not([hidden]) { display: flex; }
+:root[data-touch-ui='true'] #rotate-screen:not([hidden]) {
+  display: flex;
 }
 
 #rotate-screen[aria-pressed="true"] {

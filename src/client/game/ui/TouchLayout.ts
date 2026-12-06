@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/constants';
+import { isMobileTouchDevice } from '../input/InputCapabilities';
 
 /** Convert a CSS touch target into world units using the unrotated FIT width. */
 export function onTouchLayout(
@@ -8,7 +9,7 @@ export function onTouchLayout(
 ): void {
   const scale = owner.scene.scale;
   const update = (): void => {
-    const mobile = window.matchMedia('(any-pointer: coarse)').matches;
+    const mobile = isMobileTouchDevice();
     const width = scale.displaySize.width;
     layout(mobile && width > 0 ? (44 * GAME_WIDTH) / width : 0);
   };

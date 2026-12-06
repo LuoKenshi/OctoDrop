@@ -45,9 +45,9 @@ export const DAILY_CHALLENGE_MODE_CONFIG: ModeRuntimeConfig = {
   durationMs: SESSION_DURATION_MS,
   hasTimeLimit: true,
   scoreSubmissionEligible: true,
-  consumesDailyAttempt: true,
+  consumesDailyAttempt: false,
   allowPlayerRestart: false,
-  allowEndRetry: false,
+  allowEndRetry: true,
   sharkTiers: SHARK_DIFFICULTY_TIERS,
 };
 
