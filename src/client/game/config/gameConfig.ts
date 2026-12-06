@@ -3,12 +3,24 @@ import {
   ASSET_PATHS,
   GAME_HEIGHT,
   GAME_WIDTH,
+  GAMEPLAY_ASSET_PATHS,
+  MENU_ASSET_PATHS,
   RENDER_SCALE,
   SCENE_KEYS,
+  SHARP_TEXT_RESOLUTION,
 } from './constants';
 import { MOVEMENT_CONFIG } from './movementConfig';
 
-export { ASSET_PATHS, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, SCENE_KEYS };
+export {
+  ASSET_PATHS,
+  GAME_HEIGHT,
+  GAME_WIDTH,
+  GAMEPLAY_ASSET_PATHS,
+  MENU_ASSET_PATHS,
+  RENDER_SCALE,
+  SCENE_KEYS,
+  SHARP_TEXT_RESOLUTION,
+};
 
 export function createPhaserConfig(
   parent: HTMLElement,

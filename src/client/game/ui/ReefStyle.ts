@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { RENDER_SCALE } from '../config/constants';
+import { SHARP_TEXT_RESOLUTION } from '../config/constants';
 
 export const reefFont = '"Lilita One", "Trebuchet MS", system-ui, sans-serif';
 
@@ -101,7 +101,7 @@ export function createStrokedText(
       stroke: PALETTE.navyHex,
       strokeThickness,
     })
-    .setResolution(RENDER_SCALE);
+    .setResolution(SHARP_TEXT_RESOLUTION);
 }
 
 export function drawButton(
@@ -205,3 +205,4 @@ export function drawReefProgressBar(
     g.fillStyle(clamped >= 100 ? PALETTE.emerald : PALETTE.navy).fillRoundedRect(x, y, fillW, height, r);
   }
 }
+export { SHARP_TEXT_RESOLUTION as TEXT_RESOLUTION } from '../config/constants';

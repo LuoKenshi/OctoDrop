@@ -1,11 +1,22 @@
 import Phaser from 'phaser';
-import { DEFAULT_DEV_SEED, SCENE_KEYS } from '../config/constants';
+import type {
+  DailyChallengeConfig,
+  DailyInitResponse,
+  ReefProgressSnapshot,
+  ShareRunResponse,
+} from '../../../shared/api';
+import {
+  buildDailyChallengeConfig,
+  CHALLENGE_CONFIG_VERSION,
+  DAILY_CHALLENGE_DURATION_MS,
+} from '../../../shared/challenge';
+import { SCENE_KEYS } from '../config/constants';
 import { createPhaserConfig } from '../config/gameConfig';
 import { getModeConfig } from '../config/modeConfig';
 import { MOVEMENT_CONFIG, PLAYER_SPAWN_POSITION } from '../config/movementConfig';
 import {
-  DevelopmentUnlimitedAttemptPolicy,
   UnavailableLeaderboardProvider,
+  UnlimitedDailyAttemptPolicy,
   type DailyAttemptPolicy,
   type LeaderboardProvider,
 } from '../contracts/attemptPolicy';
@@ -23,6 +34,7 @@ import type {
   PlayerSnapshot,
   PlayerState,
   RunResult,
+  RunSubmissionStatus,
   ScoreSnapshot,
   SessionEndReason,
   SessionSnapshot,
@@ -34,6 +46,7 @@ import { BootScene } from '../scenes/BootScene';
 import { LeaderboardScene } from '../scenes/LeaderboardScene';
 import { MainMenuScene } from '../scenes/MainMenuScene';
 import { PlayScene } from '../scenes/PlayScene';
+import type { DevvitApiClient } from '../services/RedditApiClient';
 import { SessionStateManager } from '../systems/SessionStateManager';
 import type {
   SharkCollisionInfo,
@@ -75,6 +88,18 @@ const DEFAULT_SCORE_SNAPSHOT: ScoreSnapshot = {
   totalMissed: 0,
 };
 
+type CapturedCompetitiveRun = {
+  readonly token: number;
+  readonly runId: string | null;
+  readonly challenge: DailyChallengeConfig;
+  readonly result: RunResult;
+};
+
+/**
+ * Facade owning the single Phaser.Game instance, scene navigation,
+ * unlimited Daily Challenge lifecycle, server-authoritative seed/run tracking,
+ * Today's Reef updates, and Share-to-Comments integration.
+ */
 export class OctoDropEngine implements OctoDropEngineApi {
   private readonly parentElement: HTMLElement;
   private readonly eventBus = new TypedEventBus<GameplayEvents>();
@@ -82,12 +107,22 @@ export class OctoDropEngine implements OctoDropEngineApi {
   private readonly sessionStateManager: SessionStateManager;
   private readonly attemptPolicy: DailyAttemptPolicy;
   private readonly leaderboardProvider: LeaderboardProvider;
+  private readonly apiClient: DevvitApiClient | null;
   private readonly game: Phaser.Game;
 
+  private readonly mainMenuScene: MainMenuScene;
   private readonly playScene: PlayScene;
   private mountedSceneKey: string = SCENE_KEYS.BOOT;
   private nextSceneKey: string | null = null;
+  private activeChallenge: DailyChallengeConfig;
   private dailySeed: string;
+  private latestReefProgress: ReefProgressSnapshot | null;
+  private latestPersonalBest: number | null = null;
+  private activeRunId: string | null = null;
+  private runToken = 0;
+  private lastCompetitiveRun: CapturedCompetitiveRun | null = null;
+  private submissionStatus: RunSubmissionStatus = { state: 'idle' };
+
   private practiceSequence = 0;
   private currentScreen: NavigationScreen;
   private pendingStartOnPlayReady = false;
@@ -101,12 +136,26 @@ export class OctoDropEngine implements OctoDropEngineApi {
 
   constructor(parent: HTMLElement, options: OctoDropEngineOptions = {}) {
     this.parentElement = parent;
-    this.dailySeed = String(options.seed ?? DEFAULT_DEV_SEED);
+    const localDefaultChallenge = buildDailyChallengeConfig();
+    const initialChallengeDate =
+      options.challengeDate ?? localDefaultChallenge.challengeDate;
+    this.dailySeed = String(options.seed ?? localDefaultChallenge.seed);
+    this.activeChallenge = {
+      challengeDate: initialChallengeDate,
+      seed: this.dailySeed,
+      configVersion: CHALLENGE_CONFIG_VERSION,
+      durationMs: DAILY_CHALLENGE_DURATION_MS,
+    };
+
     this.currentScreen = options.initialScreen ?? 'MAIN_MENU';
+    this.apiClient = options.apiClient ?? null;
+    this.latestReefProgress = options.initialReefProgress ?? null;
     this.attemptPolicy =
-      options.attemptPolicy ?? new DevelopmentUnlimitedAttemptPolicy();
+      options.attemptPolicy ?? new UnlimitedDailyAttemptPolicy();
     this.leaderboardProvider =
-      options.leaderboardProvider ?? new UnavailableLeaderboardProvider();
+      options.leaderboardProvider ??
+      this.apiClient ??
+      new UnavailableLeaderboardProvider();
 
     const initialMode: GameplayMode =
       this.currentScreen === 'TUTORIAL_GUIDED' ||
@@ -138,18 +187,25 @@ export class OctoDropEngine implements OctoDropEngineApi {
 
     const bootScene = new BootScene({
       getInitialScreen: () => this.currentScreen,
+      ...(options.onBootProgress
+        ? { onProgress: options.onBootProgress }
+        : {}),
+      ...(options.onMenuReady ? { onMenuReady: options.onMenuReady } : {}),
       onLoadError: (error) => this.showNavigationFallback(SCENE_KEYS.BOOT, error),
       startScene: (key) => this.switchScene(key),
     });
 
-    const mainMenuScene = new MainMenuScene({
-      onPlayRequested: () => this.startDailyChallenge(),
+    this.mainMenuScene = new MainMenuScene({
+      onPlayRequested: () => this.startDailyChallengeAsync(),
       onTutorialRequested: () => this.startTutorial(false),
       onLeaderboardsRequested: () => this.openLeaderboards(),
+      getReefProgress: () => this.latestReefProgress,
+      getPersonalBest: () => this.latestPersonalBest,
     });
 
     const leaderboardScene = new LeaderboardScene({
       getDailySeed: () => this.dailySeed,
+      getChallengeDate: () => this.activeChallenge.challengeDate,
       leaderboardProvider: this.leaderboardProvider,
       onBackRequested: () => this.goToMainMenu(),
     });
@@ -161,6 +217,8 @@ export class OctoDropEngine implements OctoDropEngineApi {
       showTemporaryControls: options.showTemporaryControls ?? true,
       showDebugHud: options.showDebugHud ?? true,
       showDebugHitboxes: options.showDebugHitboxes ?? false,
+      onAssetLoadError: (error) =>
+        this.showNavigationFallback(SCENE_KEYS.PLAY, error),
       onSystemsAttached: ({
         player,
         trashManager,
@@ -191,12 +249,16 @@ export class OctoDropEngine implements OctoDropEngineApi {
       onQuitToMenuRequested: () => {
         this.abandonRunToMainMenu();
       },
-      onDailyRetryRequested: () => {
-        this.startDailyChallenge();
-      },
       onPracticeRetryRequested: () => {
         this.startTutorial(true);
       },
+      onPlayAgainRequested: () => {
+        this.playAgainDailyChallenge();
+      },
+      onRetrySubmissionRequested: () => {
+        this.retryRunSubmission();
+      },
+      onShareRequested: () => this.shareLatestRunToComments(),
       onPracticeModeEntered: () => {
         this.setScreen('TUTORIAL_PRACTICE');
       },
@@ -208,7 +270,7 @@ export class OctoDropEngine implements OctoDropEngineApi {
     this.game = new Phaser.Game(
       createPhaserConfig(parent, [
         bootScene,
-        mainMenuScene,
+        this.mainMenuScene,
         leaderboardScene,
         this.playScene,
       ]),
@@ -229,6 +291,44 @@ export class OctoDropEngine implements OctoDropEngineApi {
     };
   }
 
+  /**
+   * Synchronizes server daily state without overwriting an already in-progress gameplay run.
+   */
+  applyRemoteDailyInit(init: DailyInitResponse): void {
+    if (this.destroyed) {
+      return;
+    }
+    this.latestReefProgress = init.reef;
+    this.eventBus.emit('daily:reefUpdated', init.reef);
+
+    // Do not change seed mid-run across active/paused sessions; update on menu or next run.
+    if (
+      this.currentScreen === 'MAIN_MENU' ||
+      this.currentScreen === 'LEADERBOARDS'
+    ) {
+      this.activeChallenge = init.challenge;
+      this.dailySeed = init.challenge.seed;
+    }
+
+    if (init.leaderboard.currentUser?.score !== undefined && init.leaderboard.currentUser?.score !== null) {
+      this.latestPersonalBest = init.leaderboard.currentUser.score;
+    }
+
+    this.mainMenuScene.refreshReefProgress(init.reef, this.latestPersonalBest);
+  }
+
+  getActiveChallenge(): DailyChallengeConfig {
+    return this.activeChallenge;
+  }
+
+  getReefProgress(): ReefProgressSnapshot | null {
+    return this.latestReefProgress;
+  }
+
+  getRunSubmissionStatus(): RunSubmissionStatus {
+    return this.submissionStatus;
+  }
+
   getCurrentScreen(): NavigationScreen {
     return this.currentScreen;
   }
@@ -245,9 +345,16 @@ export class OctoDropEngine implements OctoDropEngineApi {
     if (this.destroyed) {
       return;
     }
+    this.runToken += 1;
+    this.activeRunId = null;
+    this.lastCompetitiveRun = null;
+    this.submissionStatus = { state: 'idle' };
     this.stopActiveGameplayToReady();
     this.setScreen('MAIN_MENU');
     this.switchScene(SCENE_KEYS.MAIN_MENU);
+    void this.apiClient?.fetchDailyInit().then(init => this.applyRemoteDailyInit(init)).catch(() => {
+      // Preserve last known reef progress on transient offline blips.
+    });
   }
 
   openLeaderboards(): void {
@@ -260,27 +367,58 @@ export class OctoDropEngine implements OctoDropEngineApi {
   }
 
   startDailyChallenge(seed?: string | number): void {
+    void this.startDailyChallengeAsync(seed);
+  }
+
+  playAgainDailyChallenge(): void {
     if (this.destroyed) {
       return;
     }
-    if (seed !== undefined) {
-      this.dailySeed = String(seed);
-    }
+    void this.startDailyChallengeAsync();
+  }
 
-    const eligibility = this.attemptPolicy.checkEligibility(
-      this.dailySeed,
-      'DAILY_CHALLENGE',
-    );
-    if (eligibility instanceof Promise) {
-      void eligibility.then((resolved) => {
-        if (!this.destroyed && resolved.eligible) {
-          this.launchDailyChallengeNow();
-        }
-      });
+  private async startDailyChallengeAsync(seedOverride?: string | number): Promise<void> {
+    if (this.destroyed) {
       return;
     }
 
-    if (!eligibility.eligible) {
+    const token = ++this.runToken;
+    this.activeRunId = null;
+    this.lastCompetitiveRun = null;
+    this.submissionStatus = { state: 'idle' };
+
+    if (seedOverride !== undefined) {
+      this.dailySeed = String(seedOverride);
+      this.activeChallenge = {
+        ...this.activeChallenge,
+        seed: this.dailySeed,
+      };
+    } else if (this.apiClient) {
+      const outcome = await this.apiClient.startDailyRun(
+        this.activeChallenge.challengeDate,
+      );
+      if (this.destroyed || token !== this.runToken) {
+        return;
+      }
+      if (outcome.tracked) {
+        this.activeChallenge = outcome.challenge;
+        this.dailySeed = outcome.challenge.seed;
+        this.activeRunId = outcome.runId;
+      } else {
+        this.showNavigationFallback(SCENE_KEYS.MAIN_MENU, new Error(outcome.reason),
+          'Could not start a daily attempt. Check your connection and try PLAY again.');
+        return;
+      }
+    } else {
+      const refreshedLocal = buildDailyChallengeConfig();
+      this.activeChallenge = refreshedLocal;
+      this.dailySeed = refreshedLocal.seed;
+    }
+
+    const eligibility = await Promise.resolve(
+      this.attemptPolicy.checkEligibility(this.dailySeed, 'DAILY_CHALLENGE'),
+    );
+    if (this.destroyed || token !== this.runToken || !eligibility.eligible) {
       return;
     }
 
@@ -292,6 +430,10 @@ export class OctoDropEngine implements OctoDropEngineApi {
       return;
     }
 
+    this.runToken += 1;
+    this.activeRunId = null;
+    this.lastCompetitiveRun = null;
+    this.submissionStatus = { state: 'idle' };
     this.inputController.releaseAll();
     this.practiceSequence += 1;
     const practiceSeed = createPracticeSeed(this.practiceSequence);
@@ -383,6 +525,32 @@ export class OctoDropEngine implements OctoDropEngineApi {
     );
   }
 
+  retryRunSubmission(): void {
+    if (
+      this.destroyed ||
+      !this.lastCompetitiveRun ||
+      this.submissionStatus.state === 'submitting'
+    ) {
+      return;
+    }
+    void this.submitCompetitiveRun(this.lastCompetitiveRun);
+  }
+
+  async shareLatestRunToComments(): Promise<ShareRunResponse> {
+    if (
+      !this.apiClient ||
+      this.submissionStatus.state !== 'submitted'
+    ) {
+      return {
+        ok: false,
+        status: 'failed',
+        message: 'Wait for your run to finish saving before sharing.',
+        fallbackText: '',
+      };
+    }
+    return this.apiClient.shareRunToComments(this.submissionStatus.runId);
+  }
+
   setHorizontalInput(direction: HorizontalDirection, active: boolean): void {
     if (this.destroyed || !this.sessionStateManager.isActive()) {
       return;
@@ -458,6 +626,10 @@ export class OctoDropEngine implements OctoDropEngineApi {
 
   setSeed(seed: string | number): void {
     this.dailySeed = String(seed);
+    this.activeChallenge = {
+      ...this.activeChallenge,
+      seed: this.dailySeed,
+    };
     this.resetSession(this.dailySeed);
   }
 
@@ -517,6 +689,7 @@ export class OctoDropEngine implements OctoDropEngineApi {
       return;
     }
     this.destroyed = true;
+    this.runToken += 1;
     this.pendingStartOnPlayReady = false;
     this.clearFallbackOverlay();
     this.inputController.releaseAll();
@@ -583,9 +756,7 @@ export class OctoDropEngine implements OctoDropEngineApi {
       this.game.scene.stop(this.mountedSceneKey);
       this.mountedSceneKey = targetKey;
       this.game.scene.start(targetKey);
-      if (targetKey !== SCENE_KEYS.BOOT && !this.game.scene.isActive(targetKey)) {
-        throw new Error(`Scene ${targetKey} did not start.`);
-      }
+
     } catch (error) {
       this.showNavigationFallback(targetKey, error);
     }
@@ -598,7 +769,7 @@ export class OctoDropEngine implements OctoDropEngineApi {
     }
   }
 
-  private showNavigationFallback(targetKey: string, error: unknown): void {
+  private showNavigationFallback(targetKey: string, error: unknown, description?: string): void {
     console.error(
       `[OctoDrop] Navigation transition to "${targetKey}" failed:`,
       error,
@@ -620,16 +791,21 @@ export class OctoDropEngine implements OctoDropEngineApi {
     overlay.style.textAlign = 'center';
 
     const message = document.createElement('p');
-    const loading = targetKey === SCENE_KEYS.BOOT;
-    message.textContent = loading
-      ? 'Octo Drop could not load its artwork.'
-      : 'Navigation interrupted. Return to the Main Menu to continue.';
+    const loading = targetKey === SCENE_KEYS.BOOT || targetKey === SCENE_KEYS.PLAY;
+    message.textContent = description ?? (loading
+      ? 'Octo Drop could not load all required ocean artwork.'
+      : 'Navigation interrupted. Return to the Main Menu to continue.');
     message.style.margin = '0';
     message.style.fontSize = '15px';
 
     const retryBtn = document.createElement('button');
     retryBtn.type = 'button';
-    retryBtn.textContent = loading ? 'Retry loading' : 'Return to Main Menu';
+    retryBtn.textContent =
+      targetKey === SCENE_KEYS.BOOT
+        ? 'Retry Loading'
+        : targetKey === SCENE_KEYS.PLAY
+          ? 'Return to Menu'
+          : 'Return to Main Menu';
     retryBtn.style.padding = '10px 20px';
     retryBtn.style.borderRadius = '999px';
     retryBtn.style.border = '2px solid #a8e6ff';
@@ -638,7 +814,7 @@ export class OctoDropEngine implements OctoDropEngineApi {
     retryBtn.style.fontWeight = '700';
     retryBtn.style.cursor = 'pointer';
     retryBtn.addEventListener('click', () => {
-      if (loading) {
+      if (targetKey === SCENE_KEYS.BOOT) {
         this.switchScene(SCENE_KEYS.BOOT);
       } else {
         this.goToMainMenu();
@@ -686,6 +862,35 @@ export class OctoDropEngine implements OctoDropEngineApi {
       });
     }
 
+    if (finalized.result.mode === 'DAILY_CHALLENGE') {
+      const captured: CapturedCompetitiveRun = {
+        token: this.runToken,
+        runId: this.activeRunId,
+        challenge: { ...this.activeChallenge },
+        result: finalized.result,
+      };
+      this.lastCompetitiveRun = captured;
+
+      this.eventBus.emit('session:ended', {
+        reason,
+        timestampMs: finalized.session.elapsedMs,
+        player: playerSnapshot,
+        score,
+        session: finalized.session,
+        result: finalized.result,
+      });
+
+      if (captured.runId && this.apiClient) {
+        void this.submitCompetitiveRun(captured);
+      } else {
+        this.setSubmissionStatus({
+          state: 'offline',
+          message: 'Offline preview — score not submitted.',
+        });
+      }
+      return;
+    }
+
     this.eventBus.emit('session:ended', {
       reason,
       timestampMs: finalized.session.elapsedMs,
@@ -694,5 +899,72 @@ export class OctoDropEngine implements OctoDropEngineApi {
       session: finalized.session,
       result: finalized.result,
     });
+  }
+
+  private async submitCompetitiveRun(
+    captured: CapturedCompetitiveRun,
+  ): Promise<void> {
+    if (!this.apiClient || !captured.runId) {
+      return;
+    }
+
+    this.setSubmissionStatus({ state: 'submitting' });
+    try {
+      const response = await this.apiClient.finalizeDailyRun({
+        runId: captured.runId,
+        challengeDate: captured.challenge.challengeDate,
+        seed: captured.challenge.seed,
+        mode: 'DAILY_CHALLENGE',
+        endReason: captured.result.endReason,
+        elapsedMs: captured.result.elapsedMs,
+        remainingMs: captured.result.remainingMs,
+        bottlesCollected: captured.result.bottlesCollected,
+        ringsCollected: captured.result.ringsCollected,
+        cansCollected: captured.result.cansCollected,
+        gearsCollected: captured.result.gearsCollected,
+        plasticCollected: captured.result.plasticCollected,
+        totalMissed: captured.result.totalMissed,
+        claimedScore: captured.result.score,
+      });
+
+      if (this.destroyed || captured.token !== this.runToken) {
+        return;
+      }
+
+      this.latestReefProgress = response.reef;
+      if (response.personalBest !== null) {
+        this.latestPersonalBest = response.personalBest;
+      }
+      this.eventBus.emit('daily:reefUpdated', response.reef);
+      this.setSubmissionStatus({
+        state: 'submitted',
+        validatedScore: response.validatedScore,
+        personalBest: response.personalBest,
+        isNewPersonalBest: response.isNewPersonalBest,
+        rank: response.rank,
+        trashContributed: response.trashContributed,
+        reef: response.reef,
+        authenticated: response.authenticated,
+        runId: response.runId,
+      });
+    } catch (error) {
+      if (this.destroyed || captured.token !== this.runToken) {
+        return;
+      }
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Failed to save run. Tap RETRY SAVE.';
+      this.setSubmissionStatus({
+        state: 'error',
+        message,
+        canRetry: true,
+      });
+    }
+  }
+
+  private setSubmissionStatus(status: RunSubmissionStatus): void {
+    this.submissionStatus = status;
+    this.eventBus.emit('run:submissionChanged', status);
   }
 }

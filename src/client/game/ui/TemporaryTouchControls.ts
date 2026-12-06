@@ -1,7 +1,7 @@
-import { drawButton, enamel, reefFont } from './ReefStyle';
+import { drawButton, enamel, PALETTE, reefFont, TEXT_RESOLUTION } from './ReefStyle';
 import { onTouchLayout } from './TouchLayout';
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config/constants';
+import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { MOVEMENT_CONFIG } from '../config/movementConfig';
 import type {
   DashStatus,
@@ -16,6 +16,7 @@ export interface TemporaryTouchControlsOptions {
   readonly inputController: InputController;
   readonly eventBus: TypedEventBus<GameplayEvents>;
   readonly initiallyActive?: boolean;
+  readonly initiallyVisible?: boolean;
   readonly onControlActivated?: (wasTouch: boolean) => void;
 }
 
@@ -48,6 +49,7 @@ export class TemporaryTouchControls {
 
   private readonly cleanups: Array<() => void> = [];
   private controlsEnabled: boolean;
+  private controlsVisible: boolean;
   private currentDashStatus: DashStatus = {
     isDashing: false,
     canDash: true,
@@ -61,16 +63,19 @@ export class TemporaryTouchControls {
     inputController,
     eventBus,
     initiallyActive = false,
+    initiallyVisible = true,
     onControlActivated,
   }: TemporaryTouchControlsOptions) {
     this.scene = scene;
     this.inputController = inputController;
     this.controlsEnabled = initiallyActive;
+    this.controlsVisible = initiallyVisible;
 
     this.root = scene.add
       .container(0, 0)
       .setDepth(100)
-      .setAlpha(initiallyActive ? 1 : 0.45);
+      .setAlpha(initiallyActive ? 1 : 0.45)
+      .setVisible(initiallyVisible);
 
     const buttonY = GAME_HEIGHT - 48;
     const leftX = 52;
@@ -120,10 +125,12 @@ export class TemporaryTouchControls {
         fontFamily: reefFont,
         fontSize: '18px',
         fontStyle: 'bold',
-        color: '#f3fbff',
+        color: '#ffffff',
+        stroke: PALETTE.navyHex,
+        strokeThickness: 4,
       })
       .setOrigin(0.5)
-      .setResolution(RENDER_SCALE);
+      .setResolution(TEXT_RESOLUTION);
     this.dashContainer.add([this.dashBg, this.dashLabel]);
     this.dashContainer.setSize(DASH_WIDTH, DASH_HEIGHT);
     this.dashContainer.setInteractive({
@@ -153,6 +160,7 @@ export class TemporaryTouchControls {
     });
 
     this.drawDashButton(false);
+    this.syncButtonHitboxes();
 
     this.leftBtnContainer.on(
       Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN,
@@ -254,6 +262,7 @@ export class TemporaryTouchControls {
         this.releaseAll();
       }
       this.drawDashButton(false);
+    this.syncButtonHitboxes();
     };
 
     const unsubStarted = eventBus.on('session:started', () => setEnabled(true));
@@ -320,6 +329,7 @@ export class TemporaryTouchControls {
     }
     if (this.dashPointers.delete(pointerId) && this.dashPointers.size === 0) {
       this.drawDashButton(false);
+    this.syncButtonHitboxes();
     }
   }
 
@@ -330,6 +340,7 @@ export class TemporaryTouchControls {
     this.updateDirectionVisual('left', false);
     this.updateDirectionVisual('right', false);
     this.drawDashButton(false);
+    this.syncButtonHitboxes();
     this.inputController.setExternalHorizontal('left', false);
     this.inputController.setExternalHorizontal('right', false);
   }
@@ -373,6 +384,35 @@ export class TemporaryTouchControls {
     } else {
       this.dashLabel.setText(`${(cooldownRemainingMs / 1000).toFixed(1)}s`);
       this.dashLabel.setAlpha(0.8);
+    }
+  }
+
+  isControlsVisible(): boolean {
+    return this.controlsVisible;
+  }
+
+  setControlsVisible(visible: boolean): void {
+    if (this.controlsVisible === visible) {
+      return;
+    }
+    this.controlsVisible = visible;
+    this.root.setVisible(visible);
+    if (!visible) {
+      this.releaseAll();
+    }
+    this.syncButtonHitboxes();
+  }
+
+  private syncButtonHitboxes(): void {
+    const enabled = this.controlsVisible;
+    for (const button of [
+      this.leftBtnContainer,
+      this.rightBtnContainer,
+      this.dashContainer,
+    ]) {
+      if (button.input) {
+        button.input.enabled = enabled;
+      }
     }
   }
 

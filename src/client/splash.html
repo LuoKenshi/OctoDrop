@@ -1,12 +1,14 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <link rel="stylesheet" type="text/css" href="splash.css" />
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, width=device-width, height=device-height, user-scalable=0"
     />
+    <link rel="preload" as="image" href="./assets/backgrounds/background.webp" />
+    <link rel="preload" as="image" href="./assets/ui/title.webp" />
+    <link rel="stylesheet" type="text/css" href="splash.css" />
     <title>Octo Drop</title>
   </head>
   <body class="splash-app">
@@ -14,12 +16,24 @@
       <img
         class="splash-title"
         src="./assets/ui/title.webp"
+        width="325"
+        height="153"
+        decoding="async"
         alt="Octo Drop"
       />
-      <p class="splash-greeting" id="greeting"></p>
+      <p class="splash-greeting" id="greeting">Ready to dive?</p>
       <p class="splash-description">
-        Collect ocean trash, dodge sharks, and survive the 60-second reef cleanup!
+        Collect ocean trash, dodge sharks, and survive the 60-second daily cleanup!
       </p>
+      <div class="splash-reef" id="splash-reef" hidden>
+        <div class="splash-reef-header">
+          <span class="splash-reef-label">Today's Reef</span>
+          <span class="splash-reef-pct" id="splash-reef-pct"></span>
+        </div>
+        <div class="splash-reef-track" aria-hidden="true">
+          <div class="splash-reef-fill" id="splash-reef-fill"></div>
+        </div>
+      </div>
       <button class="play-button" id="start-button" type="button">
         Play Octo Drop
       </button>

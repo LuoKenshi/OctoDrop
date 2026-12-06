@@ -1,3 +1,4 @@
+import type { ReefProgressSnapshot } from '../../../shared/api';
 import Phaser from 'phaser';
 import {
   GAME_HEIGHT,
@@ -6,6 +7,7 @@ import {
   SCENE_KEYS,
 } from '../config/constants';
 import { ASSET_KEYS } from '../config/movementConfig';
+import { startBackgroundGameplayPreload } from '../core/AssetPreloader';
 import {
   createStatPill,
   createStrokedText,
@@ -13,11 +15,14 @@ import {
   enamel,
   PALETTE,
   reefFont,
+  TEXT_RESOLUTION,
   type Enamel,
 } from '../ui/ReefStyle';
 import { onTouchLayout } from '../ui/TouchLayout';
 
 export interface MainMenuSceneDependencies {
+  readonly getReefProgress: () => ReefProgressSnapshot | null;
+  readonly getPersonalBest?: () => number | null;
   readonly onPlayRequested: () => void;
   readonly onTutorialRequested: () => void;
   readonly onLeaderboardsRequested: () => void;
@@ -42,12 +47,30 @@ export class MainMenuScene extends Phaser.Scene {
   private cleanupListeners: Array<() => void> = [];
   private navigating = false;
 
+  private readonly getReefProgress: () => ReefProgressSnapshot | null;
+  private readonly getPersonalBest: (() => number | null) | undefined;
+  private updateReef: ((reef: ReefProgressSnapshot | null) => void) | undefined;
+  private updateMenuStats:
+    | ((reef: ReefProgressSnapshot | null, best: number | null) => void)
+    | undefined;
+  refreshReefProgress(
+    reef: ReefProgressSnapshot | null,
+    personalBest: number | null = this.getPersonalBest?.() ?? null,
+  ): void {
+    this.updateReef?.(reef);
+    this.updateMenuStats?.(reef, personalBest);
+  }
+
   constructor({
+    getReefProgress,
+    getPersonalBest,
     onPlayRequested,
     onTutorialRequested,
     onLeaderboardsRequested,
   }: MainMenuSceneDependencies) {
     super({ key: SCENE_KEYS.MAIN_MENU });
+    this.getReefProgress = getReefProgress;
+    this.getPersonalBest = getPersonalBest;
     this.onPlayRequested = onPlayRequested;
     this.onTutorialRequested = onTutorialRequested;
     this.onLeaderboardsRequested = onLeaderboardsRequested;
@@ -66,15 +89,23 @@ export class MainMenuScene extends Phaser.Scene {
       .setDisplaySize(GAME_WIDTH, GAME_HEIGHT)
       .setDepth(0);
 
-    const bestScore = readSavedStat('octodrop_best_score');
-    const totalTrash = readSavedStat('octodrop_total_trash');
-    const reefPercent = Math.min(100, Math.max(20, Math.round(totalTrash / 25)));
+    const bestScore = this.getPersonalBest?.() ?? readSavedStat('octodrop_best_score');
+    const initialReef = this.getReefProgress();
+    const totalTrash = initialReef?.totalTrashCleared ?? readSavedStat('octodrop_total_trash');
 
     // Top-left Trophy & Bottle stat pills
     const topLeftHud = this.add.container(18, 34).setDepth(3);
     const trophyPill = createStatPill(this, 0, 0, 146, ASSET_KEYS.UI_TROPHY, 24, bestScore);
     const bottlePill = createStatPill(this, 0, 52, 146, ASSET_KEYS.TRASH_BOTTLE, 24, totalTrash);
     topLeftHud.add([trophyPill.container, bottlePill.container]);
+    this.updateMenuStats = (reef, best) => {
+      if (best !== null) {
+        trophyPill.setValue(best);
+      }
+      if (reef) {
+        bottlePill.setValue(reef.totalTrashCleared);
+      }
+    };
 
     // Top-right circular Date badge (display only)
     const now = new Date();
@@ -90,7 +121,7 @@ export class MainMenuScene extends Phaser.Scene {
     titleImage.setScale(Math.min(350 / titleImage.width, 195 / titleImage.height));
 
     // "TODAY'S REEF: X% CLEANED" dark navy pill bar
-    const reefBar = this.createReefStatusBar(GAME_WIDTH / 2, 268, reefPercent);
+    const reefBar = this.createReefStatusBar(GAME_WIDTH / 2, 268);
 
     // Primary emerald green PLAY button
     const playBtn = this.createPillButton(
@@ -134,6 +165,8 @@ export class MainMenuScene extends Phaser.Scene {
       reefBar.setScale(scale);
     });
 
+    const cancelPreload = startBackgroundGameplayPreload(this);
+    this.cleanupListeners.push(cancelPreload);
     this.bindResize();
   }
 
@@ -160,7 +193,7 @@ export class MainMenuScene extends Phaser.Scene {
   private createReefStatusBar(
     x: number,
     y: number,
-    percent: number,
+
   ): Phaser.GameObjects.Container {
     const container = this.add.container(x, y).setDepth(3);
     const w = 396;
@@ -175,21 +208,30 @@ export class MainMenuScene extends Phaser.Scene {
         fontSize: '21px',
         color: PALETTE.whiteHex,
       })
-      .setResolution(RENDER_SCALE);
+      .setResolution(TEXT_RESOLUTION);
 
     const status = this.add
-      .text(0, 0, `${percent}% CLEANED`, {
+      .text(0, 0, 'Connecting...', {
         fontFamily: reefFont,
         fontSize: '21px',
         color: PALETTE.coralHex,
       })
-      .setResolution(RENDER_SCALE);
+      .setResolution(TEXT_RESOLUTION);
 
-    const totalW = prefix.width + status.width;
-    prefix.setPosition(-totalW / 2, -prefix.height / 2);
-    status.setPosition(-totalW / 2 + prefix.width, -status.height / 2);
-
-    container.add([g, prefix, status]);
+    const fill = this.add.graphics();
+    
+    this.updateReef = reef => {
+      status
+        .setColor(reef ? PALETTE.emeraldHex : PALETTE.coralHex)
+        .setText(reef ? `${reef.percentComplete}% CLEANED` : 'Connecting...');
+      const left = -(prefix.width + status.width) / 2;
+      prefix.setPosition(left, -prefix.height / 2);
+      status.setPosition(left + prefix.width, -status.height / 2);
+      fill.clear();
+      if (reef) fill.fillStyle(PALETTE.emerald).fillRect(-w/2+8, h/2-3, (w-16)*reef.percentComplete/100, 3);
+    };
+    this.updateReef(this.getReefProgress());
+    container.add([g, fill, prefix, status]);
     return container;
   }
 
@@ -267,6 +309,8 @@ export class MainMenuScene extends Phaser.Scene {
   private teardown(): void {
     this.events.off(Phaser.Scenes.Events.SHUTDOWN, this.teardown, this);
     this.events.off(Phaser.Scenes.Events.DESTROY, this.teardown, this);
+    this.updateReef = undefined;
+    this.updateMenuStats = undefined;
     for (const cleanup of this.cleanupListeners) {
       cleanup();
     }

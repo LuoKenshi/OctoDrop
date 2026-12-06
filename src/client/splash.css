@@ -36,14 +36,14 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 12px;
   max-width: 380px;
   width: 100%;
   text-align: center;
 }
 
 .splash-title {
-  width: min(310px, 80vw);
+  width: min(295px, 76vw);
   height: auto;
   object-fit: contain;
   filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.55));
@@ -61,6 +61,48 @@ body {
   line-height: 1.4;
   color: #e7f6ff;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+.splash-reef {
+  width: min(300px, 86vw);
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(8, 32, 48, 0.78);
+  border: 1px solid rgba(129, 215, 204, 0.55);
+}
+
+.splash-reef[hidden] {
+  display: none;
+}
+
+.splash-reef-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #c9f2f0;
+  margin-bottom: 5px;
+}
+
+.splash-reef-pct {
+  color: #ffda89;
+}
+
+.splash-reef-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(4, 19, 31, 0.9);
+  overflow: hidden;
+}
+
+.splash-reef-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4be3ac 0%, #ffc55e 100%);
+  transition: width 0.25s ease-out;
 }
 
 .play-button {

@@ -2,6 +2,12 @@ import type {
   DailyAttemptPolicy,
   LeaderboardProvider,
 } from './attemptPolicy';
+import type {
+  DailyChallengeConfig,
+  ReefProgressSnapshot,
+  ShareRunResponse,
+} from '../../../shared/api';
+import type { DevvitApiClient } from '../services/RedditApiClient';
 
 export type PlayerState = 'IDLE' | 'SINKING' | 'BOOSTING' | 'DASHING';
 
@@ -206,6 +212,30 @@ export interface SessionResetPayload {
   readonly session: SessionSnapshot;
 }
 
+export type RunSubmissionStatus =
+  | { readonly state: 'idle' }
+  | { readonly state: 'submitting' }
+  | {
+      readonly state: 'submitted';
+      readonly validatedScore: number;
+      readonly personalBest: number | null;
+      readonly isNewPersonalBest: boolean;
+      readonly rank: number | null;
+      readonly trashContributed: number;
+      readonly reef: ReefProgressSnapshot;
+      readonly authenticated: boolean;
+      readonly runId: string;
+    }
+  | {
+      readonly state: 'error';
+      readonly message: string;
+      readonly canRetry: boolean;
+    }
+  | {
+      readonly state: 'offline';
+      readonly message: string;
+    };
+
 export interface GameplayEvents {
   'player:ready': PlayerSnapshot;
   'player:stateChanged': {
@@ -244,6 +274,8 @@ export interface GameplayEvents {
   'session:abandoned': SessionAbandonedPayload;
   'navigation:changed': NavigationChangedPayload;
   'tutorial:stepChanged': TutorialStepPayload;
+  'daily:reefUpdated': ReefProgressSnapshot;
+  'run:submissionChanged': RunSubmissionStatus;
 }
 
 export type GameplayEventKey = keyof GameplayEvents;
@@ -254,9 +286,14 @@ export type GameplayEventHandler<K extends GameplayEventKey> = (
 
 export interface OctoDropEngineOptions {
   readonly seed?: string | number;
+  readonly challengeDate?: string;
   readonly initialScreen?: NavigationScreen;
   readonly attemptPolicy?: DailyAttemptPolicy;
   readonly leaderboardProvider?: LeaderboardProvider;
+  readonly apiClient?: DevvitApiClient | null;
+  readonly initialReefProgress?: ReefProgressSnapshot | null;
+  readonly onBootProgress?: (progress: number) => void;
+  readonly onMenuReady?: () => void;
   readonly showTemporaryControls?: boolean;
   readonly showDebugHud?: boolean;
   readonly showDebugHitboxes?: boolean;
@@ -267,6 +304,12 @@ export interface OctoDropEngineApi {
   getGameplayMode(): GameplayMode;
   goToMainMenu(): void;
   startDailyChallenge(seed?: string | number): void;
+  playAgainDailyChallenge(): void;
+  retryRunSubmission(): void;
+  shareLatestRunToComments(): Promise<ShareRunResponse>;
+  getActiveChallenge(): DailyChallengeConfig;
+  getReefProgress(): ReefProgressSnapshot | null;
+  getRunSubmissionStatus(): RunSubmissionStatus;
   startTutorial(startInPractice?: boolean): void;
   openLeaderboards(): void;
   abandonRunToMainMenu(): void;
