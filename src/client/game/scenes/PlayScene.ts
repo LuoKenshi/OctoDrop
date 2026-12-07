@@ -1,3 +1,4 @@
+import { sound } from '../SoundManager';
 import type { ShareRunResponse } from '../../../shared/api';
 import Phaser from 'phaser';
 import {
@@ -104,6 +105,7 @@ export class PlayScene extends Phaser.Scene {
   private tutorialSharkSpawnTimerId: number | null = null;
   private tutorialTrashRespawnTimerId: number | null = null;
   private practiceSequence = 1;
+  private lastTickSecond = -1;
   private cleanupListeners: Array<() => void> = [];
   private destroyed = false;
   private tornDown = false;
@@ -221,6 +223,21 @@ export class PlayScene extends Phaser.Scene {
     this.destroyed = false;
     this.tornDown = false;
     this.cleanupListeners = [];
+    this.lastTickSecond = -1;
+    sound.unlock();
+    sound.playBgm();
+
+    const unsubAudioDash = this.eventBus.on('player:dashed', () => {
+      sound.playDash();
+    });
+    const unsubAudioBoost = this.eventBus.on('player:boosted', () => {
+      sound.playClick();
+    });
+    const unsubAudioTrash = this.eventBus.on('trash:collected', (payload) => {
+      const data = payload as unknown as { points?: number; value?: number };
+      sound.playCollect(data?.points ?? data?.value ?? 10);
+    });
+    this.cleanupListeners.push(unsubAudioDash, unsubAudioBoost, unsubAudioTrash);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.leaveSession, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.leaveSession, this);
 
@@ -575,6 +592,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private handleSharkCollision(info: SharkCollisionInfo): void {
+    sound.playSharkHit();
     const isGuidedTutorial =
       this.sessionStateManager.getMode() === 'TUTORIAL' &&
       this.tutorialStateMachine?.isGuided();
@@ -762,11 +780,19 @@ export class PlayScene extends Phaser.Scene {
 
       // Deterministic collision-before-timer precedence within the same 60 Hz step.
       if (this.sessionStateManager.isActive() && timerStep.expired) {
+        sound.playWin();
         this.onSessionEndRequested('time_expired');
         return;
       }
 
       if (this.sessionStateManager.isActive()) {
+        if (timerStep.remainingMs <= 5000 && timerStep.remainingMs > 0) {
+          const sec = Math.ceil(timerStep.remainingMs / 1000);
+          if (sec !== this.lastTickSecond) {
+            this.lastTickSecond = sec;
+            sound.playTick();
+          }
+        }
         this.player.capturePreStepPosition();
         this.eventBus.emit('session:timerChanged', {
           elapsedMs: timerStep.elapsedMs,

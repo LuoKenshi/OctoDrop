@@ -1,3 +1,4 @@
+import { sound } from '../SoundManager';
 import { navigateTo, showToast } from '@devvit/web/client';
 import { ASSET_KEYS } from '../config/movementConfig';
 import Phaser from 'phaser';
@@ -208,10 +209,13 @@ export class TemporaryDebugHud {
       triggerQuit();
     });
     const audioBtn = this.createIconCircleButton(scene, 92, 30, 52,
-      scene.sound.mute ? ASSET_KEYS.UI_AUDIO_OFF : ASSET_KEYS.UI_AUDIO_ON, () => {
-        scene.sound.mute = !scene.sound.mute;
+      sound.getMuted() ? ASSET_KEYS.UI_AUDIO_OFF : ASSET_KEYS.UI_AUDIO_ON, () => {
+        const muted = sound.toggleMute();
+        scene.sound.mute = muted;
         const icon = audioBtn.first;
-        if (icon instanceof Phaser.GameObjects.Image) icon.setTexture(scene.sound.mute ? ASSET_KEYS.UI_AUDIO_OFF : ASSET_KEYS.UI_AUDIO_ON);
+        if (icon instanceof Phaser.GameObjects.Image) {
+          icon.setTexture(muted ? ASSET_KEYS.UI_AUDIO_OFF : ASSET_KEYS.UI_AUDIO_ON);
+        }
       });
     this.pauseMenuGroup.add([pausedTitle, resumeBtn, quitBtn, audioBtn]);
 

@@ -1,3 +1,4 @@
+import { sound } from '../SoundManager';
 import type { ReefProgressSnapshot } from '../../../shared/api';
 import Phaser from 'phaser';
 import {
@@ -285,6 +286,9 @@ export class MainMenuScene extends Phaser.Scene {
         event.stopPropagation();
         if (this.navigating) return;
         this.navigating = true;
+        sound.unlock();
+        sound.playClick();
+        sound.playBgm();
         onClick();
       },
     );
