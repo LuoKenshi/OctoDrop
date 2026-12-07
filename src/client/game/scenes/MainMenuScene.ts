@@ -80,6 +80,19 @@ export class MainMenuScene extends Phaser.Scene {
   create(): void {
     this.navigating = false;
     this.cleanupListeners = [];
+    sound.playBgm();
+    const unlockOnFirstGesture = (): void => {
+      sound.unlock();
+      sound.playBgm();
+      window.removeEventListener('pointerdown', unlockOnFirstGesture);
+      window.removeEventListener('keydown', unlockOnFirstGesture);
+    };
+    window.addEventListener('pointerdown', unlockOnFirstGesture, { once: true });
+    window.addEventListener('keydown', unlockOnFirstGesture, { once: true });
+    this.cleanupListeners.push(() => {
+      window.removeEventListener('pointerdown', unlockOnFirstGesture);
+      window.removeEventListener('keydown', unlockOnFirstGesture);
+    });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.teardown, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.teardown, this);
     this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE);

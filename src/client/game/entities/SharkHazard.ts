@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sound } from '../SoundManager';
 import { ASSET_KEYS } from '../config/movementConfig';
 import { SHARK_CONFIG } from '../config/sharkConfig';
 import type { SharkDirection, SharkPattern } from '../contracts/playerTypes';
@@ -139,6 +140,9 @@ export class SharkHazard {
       this.visualSprite.setTexture(
         this.mouthOpen ? ASSET_KEYS.SHARK_OPEN : ASSET_KEYS.SHARK_CLOSED,
       );
+      if (!this.mouthOpen && this.logicalX >= -40 && this.logicalX <= 890) {
+        sound.playSharkChomp();
+      }
     }
 
     const deltaSec = deltaMs / 1000;

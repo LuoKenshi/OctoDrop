@@ -6,6 +6,7 @@ class SoundManager {
   private bgmInterval: number | null = null;
   private bgmStep: number = 0;
   private isBgmPlaying: boolean = false;
+  private lastChompAt: number = 0;
 
   constructor() {
     try {
@@ -162,8 +163,79 @@ class SoundManager {
     osc.start(now);
     osc.stop(now + 0.2);
   }
+  /** Meaty jaw-snap + tooth clack while sharks swim across the screen */
+  public playSharkChomp(): void {
+    if (this.isMuted) return;
+    const ctx = this.getContext();
+    if (!ctx) return;
 
-  /** Heavy bite thud + descending fail tone on shark hit */
+    const now = ctx.currentTime;
+    if (now - this.lastChompAt < 0.38) return;
+    this.lastChompAt = now;
+
+    // 1. Low-mid water/jaw crunch (bandpass so it sounds heavy, not like static)
+    const dur = 0.13;
+    const snapLen = Math.floor(ctx.sampleRate * dur);
+    const snapBuf = ctx.createBuffer(1, snapLen, ctx.sampleRate);
+    const snapData = snapBuf.getChannelData(0);
+    for (let i = 0; i < snapLen; i++) {
+      // Double-bumped envelope: jaw clamping down then locking shut
+      const t = i / snapLen;
+      const env = t < 0.45 ? Math.sin((t / 0.45) * Math.PI) : Math.exp(-(t - 0.45) * 7);
+      snapData[i] = (Math.random() * 2 - 1) * env;
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = snapBuf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(520, now);
+    filter.frequency.exponentialRampToValueAtTime(240, now + dur);
+    filter.Q.value = 1.6;
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.65, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+
+    // 2. Hollow mouth-cavity thump (triangle wave = organic thud, not laser)
+    const bodyOsc = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    bodyOsc.type = 'triangle';
+    bodyOsc.frequency.setValueAtTime(260, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(82, now + 0.11);
+
+    bodyGain.gain.setValueAtTime(0.38, now);
+    bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+    bodyOsc.connect(bodyGain);
+    bodyGain.connect(ctx.destination);
+    bodyOsc.start(now);
+    bodyOsc.stop(now + 0.13);
+
+    // 3. Hard tooth-clack at 60ms when the jaws actually slam together
+    const clackStart = now + 0.06;
+    const clackOsc = ctx.createOscillator();
+    const clackGain = ctx.createGain();
+    clackOsc.type = 'sine';
+    clackOsc.frequency.setValueAtTime(920, clackStart);
+    clackOsc.frequency.exponentialRampToValueAtTime(310, clackStart + 0.035);
+
+    clackGain.gain.setValueAtTime(0.34, clackStart);
+    clackGain.gain.exponentialRampToValueAtTime(0.001, clackStart + 0.04);
+
+    clackOsc.connect(clackGain);
+    clackGain.connect(ctx.destination);
+    clackOsc.start(clackStart);
+    clackOsc.stop(clackStart + 0.045);
+  }
+
+  /** Loud double-chomp + descending arcade game-over sting */
   public playSharkHit(): void {
     if (this.isMuted) return;
     const ctx = this.getContext();
@@ -171,35 +243,71 @@ class SoundManager {
 
     const now = ctx.currentTime;
 
-    // Low bite impact
-    const sub = ctx.createOscillator();
-    const subGain = ctx.createGain();
-    sub.type = 'sawtooth';
-    sub.frequency.setValueAtTime(150, now);
-    sub.frequency.exponentialRampToValueAtTime(38, now + 0.25);
+    // Two loud raw jaw crunches ("CRUNCH - CHOMP")
+    [0, 0.18].forEach((offset) => {
+      const start = now + offset;
+      const dur = 0.15;
+      const snapLen = Math.floor(ctx.sampleRate * dur);
+      const snapBuf = ctx.createBuffer(1, snapLen, ctx.sampleRate);
+      const snapData = snapBuf.getChannelData(0);
+      for (let i = 0; i < snapLen; i++) {
+        snapData[i] = Math.random() * 2 - 1;
+      }
 
-    subGain.gain.setValueAtTime(0.28, now);
-    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      const noise = ctx.createBufferSource();
+      noise.buffer = snapBuf;
 
-    sub.connect(subGain);
-    subGain.connect(ctx.destination);
-    sub.start(now);
-    sub.stop(now + 0.27);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.65, start);
+      nGain.gain.setValueAtTime(0.65, start + 0.05);
+      nGain.gain.exponentialRampToValueAtTime(0.001, start + dur);
 
-    // Descending fail slide
-    const lead = ctx.createOscillator();
-    const leadGain = ctx.createGain();
-    lead.type = 'square';
-    lead.frequency.setValueAtTime(310, now + 0.12);
-    lead.frequency.linearRampToValueAtTime(110, now + 0.55);
+      noise.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(start);
+      noise.stop(start + dur);
 
-    leadGain.gain.setValueAtTime(0.12, now + 0.12);
-    leadGain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+      // Heavy square-wave bite slam
+      const bite = ctx.createOscillator();
+      const bGain = ctx.createGain();
+      bite.type = 'square';
+      bite.frequency.setValueAtTime(320, start);
+      bite.frequency.exponentialRampToValueAtTime(95, start + dur);
 
-    lead.connect(leadGain);
-    leadGain.connect(ctx.destination);
-    lead.start(now + 0.12);
-    lead.stop(now + 0.57);
+      bGain.gain.setValueAtTime(0.4, start);
+      bGain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+      bite.connect(bGain);
+      bGain.connect(ctx.destination);
+      bite.start(start);
+      bite.stop(start + dur + 0.01);
+    });
+
+    // Loud 4-note descending death sting
+    const notes = [
+      { freq: 440.0, offset: 0.36, dur: 0.14 },
+      { freq: 415.3, offset: 0.51, dur: 0.14 },
+      { freq: 392.0, offset: 0.66, dur: 0.14 },
+      { freq: 349.23, offset: 0.81, dur: 0.42 },
+    ];
+
+    notes.forEach(({ freq, offset, dur }) => {
+      const start = now + offset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.32, start);
+      gain.gain.setValueAtTime(0.32, start + dur * 0.5);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.01);
+    });
   }
 
   /** Bright fanfare when surviving the full 60-second run */
