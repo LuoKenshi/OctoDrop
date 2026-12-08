@@ -192,3 +192,14 @@ body {
 #rotate-screen svg { width: 22px; height: 22px; }
 
 .boot-progress-fill {background:#27db80;}
+
+/* Keep the underwater presentation visible outside the fixed logical playfield. */
+.display-area {
+  background: #083747 url('./assets/backgrounds/background.webp') center / cover no-repeat;
+}
+.phaser-host { background: #083747 url('./assets/backgrounds/background.webp') center / cover no-repeat; }
+.phaser-host[data-gameplay] { background-image: url('./assets/backgrounds/play-screen.webp'); }
+.phaser-host canvas {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}

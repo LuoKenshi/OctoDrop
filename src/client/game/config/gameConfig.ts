@@ -37,7 +37,7 @@ export function createPhaserConfig(
     antialiasGL: true,
     roundPixels: false,
     mipmapFilter: 'LINEAR_MIPMAP_LINEAR',
-    transparent: false,
+    transparent: true,
     scale: {
       mode: Phaser.Scale.FIT,
       // The webview may start at zero size. CSS owns the host bounds after it opens.

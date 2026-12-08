@@ -9,7 +9,6 @@ import {
 } from '../config/constants';
 import { getModeConfig } from '../config/modeConfig';
 import {
-  ASSET_KEYS,
   PLAYER_SPAWN_POSITION,
 } from '../config/movementConfig';
 import type {
@@ -246,11 +245,7 @@ export class PlayScene extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
     // Stationary gameplay background aligned 1:1 with the 850x393 logical canvas.
-    this.add
-      .image(GAME_WIDTH / 2, GAME_HEIGHT / 2, ASSET_KEYS.BACKGROUND_PLAY)
-      .setOrigin(0.5, 0.5)
-      .setDisplaySize(GAME_WIDTH, GAME_HEIGHT)
-      .setDepth(0);
+
 
     // A light blue wash separates the warm octopus and pickups from the detailed reef.
     this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x072438, 0.1).setDepth(0);

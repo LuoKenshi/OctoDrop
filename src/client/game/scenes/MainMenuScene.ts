@@ -1,3 +1,4 @@
+import { personalMultiplier } from '../../../shared/challenge';
 import { sound } from '../SoundManager';
 import type { ReefProgressSnapshot } from '../../../shared/api';
 import Phaser from 'phaser';
@@ -97,11 +98,16 @@ export class MainMenuScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.DESTROY, this.teardown, this);
     this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE);
 
-    this.add
-      .image(GAME_WIDTH / 2, GAME_HEIGHT / 2, ASSET_KEYS.BACKGROUND_MENU)
-      .setOrigin(0.5, 0.5)
-      .setDisplaySize(GAME_WIDTH, GAME_HEIGHT)
-      .setDepth(0);
+
+
+    const music = this.add.image(GAME_WIDTH - 52, 112,
+      sound.getMuted() ? ASSET_KEYS.UI_AUDIO_OFF : ASSET_KEYS.UI_AUDIO_ON)
+      .setDisplaySize(44, 44).setDepth(4).setInteractive({useHandCursor: true});
+    music.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN,
+      (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
+        event.stopPropagation();
+        music.setTexture(sound.toggleMute() ? ASSET_KEYS.UI_AUDIO_OFF : ASSET_KEYS.UI_AUDIO_ON);
+      });
 
     const bestScore = this.getPersonalBest?.() ?? readSavedStat('octodrop_best_score');
     const initialReef = this.getReefProgress();
@@ -237,7 +243,7 @@ export class MainMenuScene extends Phaser.Scene {
     this.updateReef = reef => {
       status
         .setColor(reef ? PALETTE.emeraldHex : PALETTE.coralHex)
-        .setText(reef ? `${reef.percentComplete}% | ${reef.totalTrashCleared} trash | ${reef.totalTrashCleared >= 100 ? 1.5 : reef.totalTrashCleared >= 50 ? 1.25 : 1}x` : 'Connecting...');
+        .setText(reef ? `${reef.percentComplete}% | ${reef.totalTrashCleared} trash | ${personalMultiplier(reef.totalTrashCleared)}x` : 'Connecting...');
       const left = -(prefix.width + status.width) / 2;
       prefix.setPosition(left, -prefix.height / 2);
       status.setPosition(left + prefix.width, -status.height / 2);

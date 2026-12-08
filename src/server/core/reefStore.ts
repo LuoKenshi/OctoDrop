@@ -1,3 +1,5 @@
+import { PERSONAL_DAILY_TARGET, personalMultiplier } from '../../shared/challenge';
+export { personalMultiplier } from '../../shared/challenge';
 import type { ReefProgressSnapshot } from '../../shared/api';
 import {
   computeReefProgress,
@@ -44,13 +46,10 @@ export function personalDailyKey(date: string, userId: string): string {
 export function personalAllTimeKey(userId: string): string {
   return 'personal:all:' + userId;
 }
-export function personalMultiplier(total: number): number {
-  return total >= 100 ? 1.5 : total >= 50 ? 1.25 : 1;
-}
 export async function getPersonalProgress(redis: RedisStore, date: string, userId: string | null) {
   const daily = userId ? Number(await redis.get(personalDailyKey(date, userId)) ?? 0) : 0;
   const allTimeTrash = userId ? Number(await redis.get(personalAllTimeKey(userId)) ?? 0) : 0;
-  return { reef: computeReefProgress(date, daily, 100), allTimeTrash, multiplier: personalMultiplier(daily) };
+  return { reef: computeReefProgress(date, daily, PERSONAL_DAILY_TARGET), allTimeTrash, multiplier: personalMultiplier(daily) };
 }
 
 export async function getContributors(redis: RedisStore, date: string, userId: string | null) {

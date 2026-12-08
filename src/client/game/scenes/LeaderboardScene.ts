@@ -6,7 +6,6 @@ import {
   RENDER_SCALE,
   SCENE_KEYS,
 } from '../config/constants';
-import { ASSET_KEYS } from '../config/movementConfig';
 import type {
   LeaderboardEntry,
   LeaderboardProvider,
@@ -71,11 +70,7 @@ export class LeaderboardScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.DESTROY, this.teardown, this);
     this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE);
 
-    this.add
-      .image(GAME_WIDTH / 2, GAME_HEIGHT / 2, ASSET_KEYS.BACKGROUND_MENU)
-      .setOrigin(0.5, 0.5)
-      .setDisplaySize(GAME_WIDTH, GAME_HEIGHT)
-      .setDepth(0);
+
 
     this.add
       .rectangle(

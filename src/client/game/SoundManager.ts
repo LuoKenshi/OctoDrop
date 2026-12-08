@@ -29,7 +29,7 @@ class SoundManager {
         try { this.ctx = new AudioCtx(); } catch { return null; }
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended' && !this.isMuted) {
+    if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -38,7 +38,7 @@ class SoundManager {
   /** Call this on the very first user tap/click so mobile browsers unlock audio */
   public unlock(): void {
     const ctx = this.getContext();
-    if (ctx && ctx.state === 'suspended' && !this.isMuted) {
+    if (ctx && ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
   }
@@ -57,9 +57,7 @@ class SoundManager {
 
     if (muted) {
       this.stopBgmLoop();
-      if (this.ctx && this.ctx.state === 'running') {
-        this.ctx.suspend().catch(() => {});
-      }
+
     } else {
       this.unlock();
       if (this.isBgmPlaying) {
@@ -76,7 +74,6 @@ class SoundManager {
 
   /** Crisp water-droplet pop for UI buttons */
   public playClick(): void {
-    if (this.isMuted) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
@@ -100,7 +97,6 @@ class SoundManager {
 
   /** Filtered white-noise water whoosh for octopus dash */
   public playDash(): void {
-    if (this.isMuted) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
@@ -139,7 +135,6 @@ class SoundManager {
 
   /** Arcade pickup chime scaled by trash value (10, 20, 30, 40) */
   public playCollect(points: number = 10): void {
-    if (this.isMuted) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
@@ -165,7 +160,6 @@ class SoundManager {
   }
   /** Meaty jaw-snap + tooth clack while sharks swim across the screen */
   public playSharkChomp(): void {
-    if (this.isMuted) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
@@ -195,7 +189,7 @@ class SoundManager {
     filter.Q.value = 1.6;
 
     const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(0.65, now);
+    nGain.gain.setValueAtTime(0.39, now);
     nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
     noise.connect(filter);
@@ -210,7 +204,7 @@ class SoundManager {
     bodyOsc.frequency.setValueAtTime(260, now);
     bodyOsc.frequency.exponentialRampToValueAtTime(82, now + 0.11);
 
-    bodyGain.gain.setValueAtTime(0.38, now);
+    bodyGain.gain.setValueAtTime(0.228, now);
     bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
 
     bodyOsc.connect(bodyGain);
@@ -226,7 +220,7 @@ class SoundManager {
     clackOsc.frequency.setValueAtTime(920, clackStart);
     clackOsc.frequency.exponentialRampToValueAtTime(310, clackStart + 0.035);
 
-    clackGain.gain.setValueAtTime(0.34, clackStart);
+    clackGain.gain.setValueAtTime(0.204, clackStart);
     clackGain.gain.exponentialRampToValueAtTime(0.001, clackStart + 0.04);
 
     clackOsc.connect(clackGain);
@@ -237,7 +231,6 @@ class SoundManager {
 
   /** Loud double-chomp + descending arcade game-over sting */
   public playSharkHit(): void {
-    if (this.isMuted) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
@@ -312,7 +305,6 @@ class SoundManager {
 
   /** Bright fanfare when surviving the full 60-second run */
   public playWin(): void {
-    if (this.isMuted) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
@@ -342,7 +334,6 @@ class SoundManager {
 
   /** Subtle countdown tick for final 5 seconds */
   public playTick(): void {
-    if (this.isMuted) return;
     const ctx = this.getContext();
     if (!ctx) return;
 

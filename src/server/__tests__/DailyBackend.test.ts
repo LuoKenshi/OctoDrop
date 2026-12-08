@@ -250,11 +250,11 @@ function makeCaller(userId: string | null, username: string | null): CallerIdent
 describe('Daily challenge backend services, validation, Redis persistence, and sharing', () => {
 
   it('locks personal tiers at run start and keeps actual contributions independent', async () => {
-    expect([0,49,50,99,100,150].map(personalMultiplier)).toEqual([1,1,1.25,1.25,1.5,1.5]);
+    expect([0,1249,1250,2499,2500,3000].map(personalMultiplier)).toEqual([1,1,1.25,1.25,1.5,1.5]);
     const redis = new InMemoryRedis();
     const caller = makeCaller('t2_progress', 'diver');
     const date = '2026-12-05';
-    await redis.set(personalDailyKey(date, caller.userId!), '49');
+    await redis.set(personalDailyKey(date, caller.userId!), '1249');
     const started = await startDailyRun(redis, caller, new Date(date + 'T12:00:00Z'));
     expect(started.multiplier).toBe(1);
     const request = {runId: started.runId, challengeDate: date, seed: started.challenge.seed,
@@ -264,7 +264,7 @@ describe('Daily challenge backend services, validation, Redis persistence, and s
     const finished = await finalizeDailyRun(redis, caller, request, new Date(date + 'T12:01:00Z'));
     expect(finished.ok && finished.data.validatedScore).toBe(20);
     const personal = await getPersonalProgress(redis, date, caller.userId);
-    expect(personal.reef.totalTrashCleared).toBe(51);
+    expect(personal.reef.totalTrashCleared).toBe(1251);
     expect(personal.multiplier).toBe(1.25);
     expect(personal.allTimeTrash).toBe(2);
     await finalizeDailyRun(redis, caller, request, new Date(date + 'T12:01:01Z'));

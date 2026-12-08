@@ -211,7 +211,6 @@ export class TemporaryDebugHud {
     const audioBtn = this.createIconCircleButton(scene, 92, 30, 52,
       sound.getMuted() ? ASSET_KEYS.UI_AUDIO_OFF : ASSET_KEYS.UI_AUDIO_ON, () => {
         const muted = sound.toggleMute();
-        scene.sound.mute = muted;
         const icon = audioBtn.first;
         if (icon instanceof Phaser.GameObjects.Image) {
           icon.setTexture(muted ? ASSET_KEYS.UI_AUDIO_OFF : ASSET_KEYS.UI_AUDIO_ON);

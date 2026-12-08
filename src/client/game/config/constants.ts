@@ -29,6 +29,8 @@ export const UI_SVG_PATHS = {
 } as const;
 
 export const MENU_ASSET_PATHS = {
+  [ASSET_KEYS.UI_AUDIO_ON]: UI_SVG_PATHS[ASSET_KEYS.UI_AUDIO_ON],
+  [ASSET_KEYS.UI_AUDIO_OFF]: UI_SVG_PATHS[ASSET_KEYS.UI_AUDIO_OFF],
   [ASSET_KEYS.BACKGROUND_MENU]: './assets/backgrounds/background.webp',
   [ASSET_KEYS.TRASH_BOTTLE]: './assets/gameplay/trash-bottle.png',
   [ASSET_KEYS.UI_TROPHY]: './assets/ui/trophy.svg',

@@ -1,3 +1,4 @@
+import { PERSONAL_DAILY_TARGET, personalMultiplier } from '../../../shared/challenge';
 import type Phaser from 'phaser';
 import { SHARP_TEXT_RESOLUTION } from '../config/constants';
 
@@ -30,7 +31,7 @@ export const enamel: Record<'honey' | 'lagoon' | 'deep' | 'coral', Enamel> = {
   coral: { face: PALETTE.coral, hover: 0xff6e74, rim: PALETTE.navy, ink: PALETTE.whiteHex },
 };
 
-export const DAILY_REEF_GOAL = 100;
+export const DAILY_REEF_GOAL = PERSONAL_DAILY_TARGET;
 
 export interface DailyReefState {
   readonly dateKey: string;
@@ -47,7 +48,7 @@ function getUtcDateKey(): string {
 function computeReefState(dateKey: string, trashCleaned: number): DailyReefState {
   const safeTrash = Math.max(0, Math.floor(trashCleaned));
   const percent = Math.min(100, Math.round((safeTrash / DAILY_REEF_GOAL) * 100));
-  const multiplier = percent >= 100 ? 1.5 : percent >= 50 ? 1.25 : 1;
+  const multiplier = personalMultiplier(safeTrash);
   return {
     dateKey,
     trashCleaned: safeTrash,

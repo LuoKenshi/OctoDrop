@@ -740,6 +740,7 @@ export class OctoDropEngine implements OctoDropEngineApi {
     }
     const previous = this.currentScreen;
     this.currentScreen = nextScreen;
+    this.parentElement.toggleAttribute('data-gameplay', nextScreen === 'DAILY_CHALLENGE' || nextScreen.startsWith('TUTORIAL'));
     this.eventBus.emit('navigation:changed', {
       previous,
       current: nextScreen,

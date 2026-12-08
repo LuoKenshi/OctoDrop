@@ -52,9 +52,9 @@ Play
 
 ## Final progression and audio
 
-Competitive attempts are unlimited. The server authorizes each UTC day's deterministic challenge and run identifier. Personal daily trash accumulates across valid completed attempts, with a 100-trash target. Multipliers are locked at run start: 1x below 50 trash, 1.25x at 50, and 1.5x at 100. Final scores use nearest-integer rounding of the complete base score.
+Competitive attempts are unlimited. The server authorizes each UTC day's deterministic challenge and run identifier. Personal daily trash accumulates across valid completed attempts, with a 2,500-trash target. Multipliers are locked at run start: 1x below 1,250 trash, 1.25x at 1,250, and 1.5x at 2,500. Final scores use nearest-integer rounding of the complete base score.
 
-The global community reef retains its 1,000-trash daily target. Contributors rank by actual all-time trash, with today's contribution shown separately. Daily high scores remain accessible through the ranking toggle. Practice is excluded. One Redis transaction records the receipt, global and personal daily contributions, all-time total, contributor ranking, and daily best score.
+The global community reef retains its 50,000-trash daily target. Contributors rank by actual all-time trash, with today's contribution shown separately. Daily high scores remain accessible through the ranking toggle. Practice is excluded. One Redis transaction records the receipt, global and personal daily contributions, all-time total, contributor ranking, and daily best score.
 
 Personal and all-time tracking begin with deployment of this progression update. Historical run receipts expire after 48 hours and have no persistent per-user index. Existing global reef and daily score records cannot reliably reconstruct historical per-player totals. Existing records are retained without inventing historical contributions.
 
@@ -78,3 +78,18 @@ Use `npm.cmd run playtest:compressed` with CLI 0.15.6 if AppVersion/Create repor
 The uncompressed request returned HTTP 401 after 83.94 seconds while authenticated account requests succeeded. Compressed version requests returned HTTP 200 in 26.67 and 41.01 seconds. This matches the payload-related failure reported in https://github.com/reddit/devvit/issues/302. The exact internal Reddit timeout is not observable from the client.
 
 Server source maps are also disabled to reduce optional build metadata. The CLI still generates its own bundle metadata, so this setting alone does not eliminate the large request. The helper is a local transport workaround, not an official CLI compression flag.
+
+
+## Final live-playtest polish
+
+Thirty December challenge seeds produce 66?70 spawned items per 60-second run. The balancing assumption is 50 collected items per good run, giving 50 good runs to the 2,500-trash personal target. Actual player collection rates remain unmeasured. Community completion equals 20 personal targets. Existing Redis totals and finalized scores are preserved.
+
+Both menu and pause music buttons control background music only. Gameplay effects continue with music disabled. Preference uses the existing local setting. Shark jaw-close gain peaks are reduced by 40%, with the existing overlap limiter retained.
+
+The expanded and inline HTML now include small critical presentation styles. Optional backend requests and font readiness do not gate inline visibility. Phaser remains isolated from the inline entrypoint. The expanded HTML loader exists before JavaScript, with its exit delay removed. Reddit webview creation and delivery latency remain outside application control.
+
+One cover-scaled CSS underwater background fills the presentation behind the transparent fixed-world canvas. This avoids duplicate background seams and dark letterboxing while preserving physics and input coordinates. Canvas tap highlighting and touch callouts are disabled. Physical Reddit verification of the reported movement flash remains required.
+
+Source artwork remains limited to a 325x153 logo, 852x393 menu background and 850x393 gameplay background. No higher-resolution original was found in the repository or matching local source files. These assets have not been enlarged and represented as HD. Raster asset size and source texture dimensions are unchanged. The two menu audio SVGs add about 5.3 KB to menu-essential loading and reuse gameplay textures.
+
+Local Chromium first-contentful-paint was 644 ms in one development-server run. This is a local observation, with no comparable cold/warm Reddit baseline. No measured Reddit startup speedup or physical audio-mix approval is claimed.

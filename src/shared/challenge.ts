@@ -6,7 +6,13 @@ import type {
   TrashKind,
 } from './api';
 
-export const DAILY_TARGET_TRASH = 1000;
+// Pacing assumption: 50 collected items from a roughly 68-item daily spawn budget.
+export const REPRESENTATIVE_GOOD_RUN_TRASH = 50;
+export const PERSONAL_DAILY_TARGET = REPRESENTATIVE_GOOD_RUN_TRASH * 50;
+export const DAILY_TARGET_TRASH = PERSONAL_DAILY_TARGET * 20;
+export function personalMultiplier(total: number): number {
+  return total >= PERSONAL_DAILY_TARGET ? 1.5 : total >= PERSONAL_DAILY_TARGET / 2 ? 1.25 : 1;
+}
 export const DAILY_CHALLENGE_DURATION_MS = 60_000;
 export const CHALLENGE_CONFIG_VERSION = 1;
 
@@ -108,7 +114,7 @@ export function computeReefProgress(
 ): ReefProgressSnapshot {
   const safeTotal = Math.max(0, Math.floor(totalTrashCleared));
   const safeTarget = Math.max(1, Math.floor(targetTrash));
-  const percentRaw = Math.round((safeTotal / safeTarget) * 1000) / 10;
+  const percentRaw = Math.round((safeTotal / safeTarget) * 10000) / 100;
   const percentComplete = Math.min(100, percentRaw);
   return {
     challengeDate,

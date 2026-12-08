@@ -82,7 +82,7 @@ function hideBootLoader(): void {
   loaderHideTimeoutId = window.setTimeout(() => {
     loaderHideTimeoutId = null;
     loader.hidden = true;
-  }, 190);
+  }, 0);
 }
 
 function showMountError(rootElement: HTMLElement, error: unknown): void {
