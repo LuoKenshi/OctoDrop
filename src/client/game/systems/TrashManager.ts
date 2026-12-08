@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEFAULT_DEV_SEED } from '../config/constants';
-import { TRASH_SPAWN_CONFIG } from '../config/trashConfig';
+import { TRASH_SPAWN_CONFIG, TRASH_WORLD_BOUNDS } from '../config/trashConfig';
 import type {
   GameplayEvents,
   ScoreSnapshot,
@@ -84,11 +84,19 @@ export class TrashManager {
       ? this.scheduler.advance(deltaMs)
       : [];
 
-    for (const spawn of spawnedList) {
+    for (const scheduled of spawnedList) {
       const item = this.acquireItem();
       if (!item) {
         continue;
       }
+      const bounds = this.scene.physics.world.bounds;
+      const margin = TRASH_SPAWN_CONFIG.horizontalMargin;
+      const lane = (scheduled.x - margin) / (TRASH_WORLD_BOUNDS.maxX - margin);
+      const spawn = {
+        ...scheduled,
+        x: bounds.left + margin + lane * (bounds.width - 2 * margin),
+        y: bounds.top + scheduled.y,
+      };
       item.activate(spawn);
       this.activeItems.add(item);
 

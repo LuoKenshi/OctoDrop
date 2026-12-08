@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { DEFAULT_DEV_SEED } from '../config/constants';
 import {
   SHARK_CONFIG,
-  SHARK_HORIZONTAL_BOUNDS,
   type DifficultyTier,
 } from '../config/sharkConfig';
 import type {
@@ -86,11 +85,23 @@ export class SharkManager {
       ? this.scheduler.getSimulationTimeMs()
       : this.localElapsedMs;
 
-    for (const spawn of spawnedList) {
+    for (const scheduled of spawnedList) {
       const shark = this.acquireShark();
       if (!shark) {
         continue;
       }
+      const bounds = this.scene.physics.world.bounds;
+      const expanded = this.scene.game.canvas.parentElement?.hasAttribute('data-expanded');
+      const halfHeight = SHARK_CONFIG.collisionHeight / 2;
+      const lane = (scheduled.y - SHARK_CONFIG.minSpawnY) /
+        (SHARK_CONFIG.seabedPatrolMaxY - SHARK_CONFIG.minSpawnY);
+      const spawn = {
+        ...scheduled,
+        x: scheduled.direction === 'right'
+          ? bounds.left - SHARK_CONFIG.spawnMarginX
+          : bounds.right + SHARK_CONFIG.spawnMarginX,
+        y: expanded ? bounds.top + halfHeight + lane * (bounds.height - 2 * halfHeight) : scheduled.y,
+      };
       shark.activate(spawn);
       this.activeSharks.add(shark);
 
@@ -143,9 +154,9 @@ export class SharkManager {
       const direction = shark.getDirection();
       const isOffscreen =
         (direction === 'right' &&
-          shark.container.x >= SHARK_HORIZONTAL_BOUNDS.despawnRightX) ||
+          shark.container.x >= this.scene.physics.world.bounds.right + SHARK_CONFIG.despawnMarginX) ||
         (direction === 'left' &&
-          shark.container.x <= SHARK_HORIZONTAL_BOUNDS.despawnLeftX);
+          shark.container.x <= this.scene.physics.world.bounds.left - SHARK_CONFIG.despawnMarginX);
 
       if (isOffscreen) {
         this.despawnShark(shark);
@@ -192,8 +203,8 @@ export class SharkManager {
 
     const spawnX =
       direction === 'right'
-        ? SHARK_HORIZONTAL_BOUNDS.spawnLeftX
-        : SHARK_HORIZONTAL_BOUNDS.spawnRightX;
+        ? this.scene.physics.world.bounds.left - SHARK_CONFIG.spawnMarginX
+        : this.scene.physics.world.bounds.right + SHARK_CONFIG.spawnMarginX;
     const y = options?.y ?? 140;
     const speed = options?.speed ?? 135;
 

@@ -249,6 +249,7 @@ function bindDisplay(
     root.style.width = (rotate ? area.clientHeight : area.clientWidth) + 'px';
     root.style.height = (rotate ? area.clientWidth : area.clientHeight) + 'px';
     root.toggleAttribute('data-rotated', rotate);
+    root.toggleAttribute('data-expanded', touchUi && (rotate || !portrait));
     button.setAttribute('aria-pressed', String(manual));
     activeEngine?.refreshScale();
   };

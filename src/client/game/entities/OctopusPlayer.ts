@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import {
   MOVEMENT_CONFIG,
   PLAYER_COLLISION_BODY,
@@ -313,18 +312,19 @@ export class OctopusPlayer {
     const baseX = this.physicsContainer.x + t.offsetX;
     const baseY = this.physicsContainer.y + t.offsetY;
 
+    const bounds = this.body.world.bounds;
     let clampDx = 0;
-    if (baseX - halfWidthLeft < 0) {
-      clampDx = halfWidthLeft - baseX;
-    } else if (baseX + halfWidthRight > GAME_WIDTH) {
-      clampDx = GAME_WIDTH - (baseX + halfWidthRight);
+    if (baseX - halfWidthLeft < bounds.left) {
+      clampDx = bounds.left + halfWidthLeft - baseX;
+    } else if (baseX + halfWidthRight > bounds.right) {
+      clampDx = bounds.right - (baseX + halfWidthRight);
     }
 
     let clampDy = 0;
-    if (baseY - halfHeightTop < 0) {
-      clampDy = halfHeightTop - baseY;
-    } else if (baseY + halfHeightBottom > GAME_HEIGHT) {
-      clampDy = GAME_HEIGHT - (baseY + halfHeightBottom);
+    if (baseY - halfHeightTop < bounds.top) {
+      clampDy = bounds.top + halfHeightTop - baseY;
+    } else if (baseY + halfHeightBottom > bounds.bottom) {
+      clampDy = bounds.bottom - (baseY + halfHeightBottom);
     }
 
     this.visualSprite.setPosition(t.offsetX + clampDx, t.offsetY + clampDy);

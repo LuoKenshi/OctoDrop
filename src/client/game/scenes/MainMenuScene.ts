@@ -156,7 +156,7 @@ export class MainMenuScene extends Phaser.Scene {
     );
 
     // Secondary compact Tutorial & Leaderboards pills in bottom corners
-    this.createPillButton(
+    const tutorial = this.createPillButton(
       82,
       GAME_HEIGHT - 30,
       130,
@@ -166,7 +166,7 @@ export class MainMenuScene extends Phaser.Scene {
       enamel.deep,
       this.onTutorialRequested,
     );
-    this.createPillButton(
+    const ranks = this.createPillButton(
       GAME_WIDTH - 82,
       GAME_HEIGHT - 30,
       130,
@@ -177,7 +177,14 @@ export class MainMenuScene extends Phaser.Scene {
       this.onLeaderboardsRequested,
     );
 
-    onTouchLayout(titleImage, (minimum) => {
+    onTouchLayout(titleImage, (minimum, bounds) => {
+      this.cameras.main.setScroll(bounds.left, bounds.top);
+      const inset = this.game.canvas.parentElement?.hasAttribute('data-expanded') ? 6 : 0;
+      topLeftHud.setPosition(bounds.left + 18, bounds.top + 34 - inset);
+      dateBadge.setPosition(bounds.right - 52, bounds.top + 48 - inset);
+      music.setPosition(dateBadge.x, bounds.top + 112 - inset);
+      tutorial.setPosition(bounds.left + 82, bounds.bottom - 30 + inset);
+      ranks.setPosition(bounds.right - 82, tutorial.y);
       const scale = Phaser.Math.Clamp(minimum / 58, 1, 1.2);
       topLeftHud.setScale(scale);
       dateBadge.setScale(scale);

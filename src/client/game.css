@@ -193,13 +193,11 @@ body {
 
 .boot-progress-fill {background:#27db80;}
 
-/* Keep the underwater presentation visible outside the fixed logical playfield. */
-.display-area {
-  background: #083747 url('./assets/backgrounds/background.webp') center / cover no-repeat;
-}
-.phaser-host { background: #083747 url('./assets/backgrounds/background.webp') center / cover no-repeat; }
-.phaser-host[data-gameplay] { background-image: url('./assets/backgrounds/play-screen.webp'); }
 .phaser-host canvas {
+  background: url('./assets/backgrounds/background.webp') center / 100% 100% no-repeat;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
 }
+.phaser-host[data-gameplay] canvas { background-image: url('./assets/backgrounds/play-screen.webp'); }
+.phaser-host[data-expanded] canvas { background-size: cover; }
+.phaser-host[data-paused] { background-color: #04131f; }

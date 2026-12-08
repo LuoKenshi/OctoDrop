@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
+import { GAME_HEIGHT } from '../config/constants';
 import {
   TRASH_EXPIRATION_CONFIG,
   TRASH_TYPES,
-  TRASH_WORLD_BOUNDS,
+  TRASH_SPAWN_CONFIG,
   getTrashExpirationCenterY,
   type TrashTypeDefinition,
 } from '../config/trashConfig';
@@ -24,7 +25,7 @@ export class TrashItem {
   private activeState = false;
   private collected = false;
   private expired = false;
-  private expirationY = getTrashExpirationCenterY('bottle');
+  private baseExpirationY = getTrashExpirationCenterY('bottle');
   private fadeElapsedMs = 0;
   private ageSec = 0;
   private cosmeticPhase = 0;
@@ -64,7 +65,7 @@ export class TrashItem {
     this.expired = false;
     this.paused = false;
     this.fadeElapsedMs = 0;
-    this.expirationY = getTrashExpirationCenterY(spawn.type);
+    this.baseExpirationY = getTrashExpirationCenterY(spawn.type);
     this.ageSec = 0;
     // Cosmetic-only sway phase derived from item ID without touching gameplay RNG.
     this.cosmeticPhase = (spawn.id * 1.6180339) % (Math.PI * 2);
@@ -122,7 +123,7 @@ export class TrashItem {
 
     // Warn player visually before reaching the lower expiration cutoff.
     const warnStartY =
-      this.expirationY - TRASH_EXPIRATION_CONFIG.fadeWarningDistancePx;
+      this.getExpirationY() - TRASH_EXPIRATION_CONFIG.fadeWarningDistancePx;
     if (this.container.y > warnStartY) {
       const warnProgress = Math.min(
         1,
@@ -142,9 +143,9 @@ export class TrashItem {
 
     // Keep subtle horizontal drift inside valid playfield bounds.
     if (
-      (this.container.x <= TRASH_WORLD_BOUNDS.minX &&
+      (this.container.x <= this.body.world.bounds.left + TRASH_SPAWN_CONFIG.horizontalMargin &&
         this.body.velocity.x < 0) ||
-      (this.container.x >= TRASH_WORLD_BOUNDS.maxX &&
+      (this.container.x >= this.body.world.bounds.right - TRASH_SPAWN_CONFIG.horizontalMargin &&
         this.body.velocity.x > 0)
     ) {
       this.body.setVelocityX(-this.body.velocity.x);
@@ -215,7 +216,7 @@ export class TrashItem {
   }
 
   getExpirationY(): number {
-    return this.expirationY;
+    return this.baseExpirationY + (this.body.world.bounds.bottom - GAME_HEIGHT);
   }
 
   isActive(): boolean {

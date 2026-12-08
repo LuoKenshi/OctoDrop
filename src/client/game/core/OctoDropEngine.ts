@@ -11,6 +11,7 @@ import {
   DAILY_CHALLENGE_DURATION_MS,
 } from '../../../shared/challenge';
 import { SCENE_KEYS } from '../config/constants';
+import { getCanvasSize } from '../config/viewport';
 import { createPhaserConfig } from '../config/gameConfig';
 import { getModeConfig } from '../config/modeConfig';
 import { MOVEMENT_CONFIG, PLAYER_SPAWN_POSITION } from '../config/movementConfig';
@@ -692,8 +693,16 @@ export class OctoDropEngine implements OctoDropEngineApi {
     if (this.destroyed || !this.game.scale.canvas) {
       return;
     }
-    this.game.scale.getParentBounds();
-    this.game.scale.refresh();
+    const scale = this.game.scale;
+    const host = this.parentElement;
+    const expanded = host.hasAttribute('data-expanded') && this.currentScreen !== 'LEADERBOARDS';
+    const size = getCanvasSize(host.clientWidth, host.clientHeight, expanded);
+    scale.getParentBounds();
+    if (scale.gameSize.width !== size.width || scale.gameSize.height !== size.height) {
+      scale.setGameSize(size.width, size.height);
+    } else {
+      scale.refresh();
+    }
   }
 
   destroy(): void {
@@ -741,6 +750,7 @@ export class OctoDropEngine implements OctoDropEngineApi {
     const previous = this.currentScreen;
     this.currentScreen = nextScreen;
     this.parentElement.toggleAttribute('data-gameplay', nextScreen === 'DAILY_CHALLENGE' || nextScreen.startsWith('TUTORIAL'));
+    this.refreshScale();
     this.eventBus.emit('navigation:changed', {
       previous,
       current: nextScreen,

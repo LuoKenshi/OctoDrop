@@ -150,13 +150,14 @@ export class TemporaryTouchControls {
       this.dashContainer,
     ]);
 
-    onTouchLayout(this.root, (minimum) => {
+    onTouchLayout(this.root, (minimum, bounds) => {
+      const inset = scene.game.canvas.parentElement?.hasAttribute('data-expanded') ? 6 : 0;
       const directionScale = Math.max(1, minimum * 1.06 / (2 * DIRECTION_RADIUS));
       const radius = DIRECTION_RADIUS * directionScale;
       const dashScale = Math.max(1, minimum * 1.06 / DASH_HEIGHT);
-      this.leftBtnContainer.setScale(directionScale).setPosition(16 + radius, GAME_HEIGHT - 12 - radius);
-      this.rightBtnContainer.setScale(directionScale).setPosition(30 + 3 * radius, GAME_HEIGHT - 12 - radius);
-      this.dashContainer.setScale(dashScale).setPosition(GAME_WIDTH - 18 - DASH_WIDTH * dashScale / 2, GAME_HEIGHT - 16 - DASH_HEIGHT * dashScale / 2);
+      this.leftBtnContainer.setScale(directionScale).setPosition(bounds.left + 16 + radius, bounds.bottom - 12 + inset - radius);
+      this.rightBtnContainer.setScale(directionScale).setPosition(bounds.left + 30 + 3 * radius, bounds.bottom - 12 + inset - radius);
+      this.dashContainer.setScale(dashScale).setPosition(bounds.right - 18 - DASH_WIDTH * dashScale / 2, bounds.bottom - 16 + inset - DASH_HEIGHT * dashScale / 2);
     });
 
     this.drawDashButton(false);

@@ -7,6 +7,7 @@ import {
   RENDER_SCALE,
   SCENE_KEYS,
 } from '../config/constants';
+import { getVisibleBounds } from '../config/viewport';
 import { getModeConfig } from '../config/modeConfig';
 import {
   PLAYER_SPAWN_POSITION,
@@ -240,15 +241,17 @@ export class PlayScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.leaveSession, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.leaveSession, this);
 
-    // Supersampled 2x camera zoomed from top-left (0,0) keeps logical world coords at 850x393.
-    this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE);
-    this.physics.world.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT);
-
-    // Stationary gameplay background aligned 1:1 with the 850x393 logical canvas.
-
-
-    // A light blue wash separates the warm octopus and pickups from the detailed reef.
-    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x072438, 0.1).setDepth(0);
+    const camera = this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE);
+    const wash = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 1, 1, 0x072438, 0.1);
+    const layoutWorld = (): void => {
+      const bounds = getVisibleBounds(this.scale.gameSize);
+      camera.setScroll(bounds.left, bounds.top);
+      this.physics.world.setBounds(bounds.left, bounds.top, bounds.width, bounds.height);
+      wash.setSize(bounds.width, bounds.height);
+    };
+    layoutWorld();
+    this.scale.on(Phaser.Scale.Events.RESIZE, layoutWorld);
+    this.cleanupListeners.push(() => this.scale.off(Phaser.Scale.Events.RESIZE, layoutWorld));
     const seed = this.sessionStateManager.getSeed();
     const isTutorial = this.sessionStateManager.getMode() === 'TUTORIAL';
 

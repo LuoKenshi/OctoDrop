@@ -169,6 +169,14 @@ export class TemporaryDebugHud {
         0.93,
       )
       .setInteractive();
+    onTouchLayout(pauseBackdrop, (_minimum, bounds) => {
+      const expanded = scene.game.canvas.parentElement?.hasAttribute('data-expanded');
+      const y = bounds.top + (expanded ? 26 : 30);
+      this.statusBar.setPosition(bounds.left + 16, y);
+      this.timeValue.setPosition(bounds.right - 86, y);
+      this.pauseBtn.setPosition(bounds.right - 42, y);
+      pauseBackdrop.setSize(bounds.width, bounds.height);
+    });
     pauseBackdrop.on(
       Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN,
       (
@@ -891,6 +899,7 @@ export class TemporaryDebugHud {
 
   private syncUiState(): void {
     const { phase } = this.latestSession;
+    this.root.scene.game.canvas.parentElement?.toggleAttribute('data-paused', phase === 'PAUSED');
     this.pausedOverlay.setVisible(phase === 'PAUSED');
     this.endedOverlay.setVisible(phase === 'ENDED');
     this.pauseBtn.setVisible(phase === 'ACTIVE');
@@ -1059,6 +1068,7 @@ export class TemporaryDebugHud {
       cleanup();
     }
     this.cleanups.length = 0;
+    this.root.scene?.game.canvas.parentElement?.removeAttribute('data-paused');
     this.root.destroy(true);
   }
 }

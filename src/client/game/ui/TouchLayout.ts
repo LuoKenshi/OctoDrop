@@ -1,17 +1,18 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH } from '../config/constants';
+import { getVisibleBounds } from '../config/viewport';
 import { isMobileTouchDevice } from '../input/InputCapabilities';
 
 /** Convert a CSS touch target into world units using the unrotated FIT width. */
 export function onTouchLayout(
   owner: Phaser.GameObjects.GameObject,
-  layout: (minimum: number) => void
+  layout: (minimum: number, bounds: ReturnType<typeof getVisibleBounds>) => void
 ): void {
   const scale = owner.scene.scale;
   const update = (): void => {
     const mobile = isMobileTouchDevice();
     const width = scale.displaySize.width;
-    layout(mobile && width > 0 ? (44 * GAME_WIDTH) / width : 0);
+    const bounds = getVisibleBounds(scale.gameSize);
+    layout(mobile && width > 0 ? (44 * bounds.width) / width : 0, bounds);
   };
   update();
   scale.on(Phaser.Scale.Events.RESIZE, update);
