@@ -13,8 +13,8 @@ How to Play
 Controls
 Desktop
 - A / D or Left / Right Arrow Keys: Swim horizontally
-- Space or Left Click: Boost upward (you sink automatically when idle)
-- Shift: Horizontal dash burst (1.1s cooldown)
+- Space or Left Click: Boost upward
+- Shift: Horizontal dash burst
 - P or Esc: Pause / Resume
 
 Mobile and Touch
@@ -47,7 +47,8 @@ Built With
 - Web Audio API
 
 Play
-"Play Octo Drop on Reddit" (https://www.reddit.com/r/octo_drop_dev2/)
+Play Octo Drop on Reddit
+(https://www.reddit.com/r/octo_drop_dev2/comments/1ybq3zm/octo_drop_daily_ocean_cleanup/)
 
 
 ## Final progression and audio
