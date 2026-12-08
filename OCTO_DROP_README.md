@@ -69,3 +69,12 @@ TypeScript, lint, unit tests and production build are required before deployment
 Client collection reports are bounded by deterministic spawn and duration validation. They do not prove every movement or collision occurred. Redis transactions prevent repeated submissions from multiplying contributions.
 
 Playtest community: https://www.reddit.com/r/octo_drop_dev2/
+
+
+## Deployment transport workaround
+
+Use `npm.cmd run playtest:compressed` with CLI 0.15.6 if AppVersion/Create reports a delayed authentication error. The helper gzip-encodes only the normal HTTPS AppVersion/Create JSON request. Reddit accepted this content encoding in the verified v0.0.2.72 playtest deployment. The CLI continues to own authentication and installation.
+
+The uncompressed request returned HTTP 401 after 83.94 seconds while authenticated account requests succeeded. Compressed version requests returned HTTP 200 in 26.67 and 41.01 seconds. This matches the payload-related failure reported in https://github.com/reddit/devvit/issues/302. The exact internal Reddit timeout is not observable from the client.
+
+Server source maps are also disabled to reduce optional build metadata. The CLI still generates its own bundle metadata, so this setting alone does not eliminate the large request. The helper is a local transport workaround, not an official CLI compression flag.

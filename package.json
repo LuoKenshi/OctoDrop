@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:types": "tsc --build",
     "test:unit": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "playtest:compressed": "node --require ./tools/devvit-upload-compression.cjs ./node_modules/devvit/bin/devvit.js playtest r/octo_drop_dev2"
   },
   "engines": {
     "node": ">=24.0.0"
