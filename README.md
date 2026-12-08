@@ -93,3 +93,5 @@ One cover-scaled CSS underwater background fills the presentation behind the tra
 Source artwork remains limited to a 325x153 logo, 852x393 menu background and 850x393 gameplay background. No higher-resolution original was found in the repository or matching local source files. These assets have not been enlarged and represented as HD. Raster asset size and source texture dimensions are unchanged. The two menu audio SVGs add about 5.3 KB to menu-essential loading and reuse gameplay textures.
 
 Local Chromium first-contentful-paint was 644 ms in one development-server run. This is a local observation, with no comparable cold/warm Reddit baseline. No measured Reddit startup speedup or physical audio-mix approval is claimed.
+
+Verified deployment for this polish pass: Devvit v0.0.2.74, r/octo_drop_dev2. TypeScript, ESLint, 42 unit tests, production build and five local Chromium viewport/navigation scenarios passed. Physical-device sound mix and movement-flash verification remain pending.
