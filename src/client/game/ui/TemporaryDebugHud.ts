@@ -376,7 +376,7 @@ export class TemporaryDebugHud {
       .strokeRoundedRect(-REEF_BAR_WIDTH / 2, 0, REEF_BAR_WIDTH, 11, 5.5);
     this.endedReefFill = scene.add.graphics();
     this.endedReefLabel = scene.add
-      .text(-REEF_BAR_WIDTH / 2, -12, "TODAY'S REEF", {
+      .text(-REEF_BAR_WIDTH / 2, -12, "YOUR REEF TODAY", {
         stroke: PALETTE.navyHex, strokeThickness: 3,
         fontFamily: reefFont,
         fontSize: '12px',
@@ -981,6 +981,7 @@ export class TemporaryDebugHud {
     }
 
     if (status.state === 'submitted') {
+      this.endedScore.setText(status.validatedScore + ' points | ' + (status.appliedMultiplier ?? 1) + 'x');
       this.endedRetrySaveBtn.setVisible(false);
       this.endedShareBtn.setAlpha(1);
       if (status.authenticated) {
@@ -1001,9 +1002,7 @@ export class TemporaryDebugHud {
       this.endedSubmissionStatus
         .setColor('#80e6c7')
         .setText(
-          status.reef.goalReached
-            ? `Goal reached! +${status.trashContributed} trash added today!`
-            : `You added +${status.trashContributed} trash to Today's Reef`,
+          `${status.reef.totalTrashCleared} today | ${status.allTimeTrash ?? 0} all-time | Next run ${status.nextMultiplier ?? 1}x`,
         );
       return;
     }
@@ -1040,7 +1039,7 @@ export class TemporaryDebugHud {
         ? `${reef.percentComplete.toFixed(0)}%`
         : `${reef.percentComplete.toFixed(1)}%`;
     this.endedReefLabel.setText(
-      `TODAY'S REEF (+${added})`,
+      `YOUR REEF TODAY (+${added})`,
     );
     this.endedReefPct
       .setColor(reef.goalReached ? '#6ff7c6' : '#ffda89')

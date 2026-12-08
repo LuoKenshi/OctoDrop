@@ -84,14 +84,14 @@ export class MainMenuScene extends Phaser.Scene {
     const unlockOnFirstGesture = (): void => {
       sound.unlock();
       sound.playBgm();
-      window.removeEventListener('pointerdown', unlockOnFirstGesture);
-      window.removeEventListener('keydown', unlockOnFirstGesture);
+      window.removeEventListener('pointerdown', unlockOnFirstGesture, true);
+      window.removeEventListener('keydown', unlockOnFirstGesture, true);
     };
-    window.addEventListener('pointerdown', unlockOnFirstGesture, { once: true });
-    window.addEventListener('keydown', unlockOnFirstGesture, { once: true });
+    window.addEventListener('pointerdown', unlockOnFirstGesture, { once: true, capture: true });
+    window.addEventListener('keydown', unlockOnFirstGesture, { once: true, capture: true });
     this.cleanupListeners.push(() => {
-      window.removeEventListener('pointerdown', unlockOnFirstGesture);
-      window.removeEventListener('keydown', unlockOnFirstGesture);
+      window.removeEventListener('pointerdown', unlockOnFirstGesture, true);
+      window.removeEventListener('keydown', unlockOnFirstGesture, true);
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.teardown, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.teardown, this);
@@ -134,7 +134,7 @@ export class MainMenuScene extends Phaser.Scene {
       .setDepth(2);
     titleImage.setScale(Math.min(350 / titleImage.width, 195 / titleImage.height));
 
-    // "TODAY'S REEF: X% CLEANED" dark navy pill bar
+    // "YOUR REEF: X% CLEANED" dark navy pill bar
     const reefBar = this.createReefStatusBar(GAME_WIDTH / 2, 268);
 
     // Primary emerald green PLAY button
@@ -217,9 +217,9 @@ export class MainMenuScene extends Phaser.Scene {
     g.lineStyle(2, PALETTE.skyPill, 0.9).strokeRoundedRect(-w / 2, -h / 2, w, h, 10);
 
     const prefix = this.add
-      .text(0, 0, "TODAY'S REEF: ", {
+      .text(0, 0, "YOUR REEF: ", {
         fontFamily: reefFont,
-        fontSize: '21px',
+        fontSize: '16px',
         color: PALETTE.whiteHex,
       })
       .setResolution(TEXT_RESOLUTION);
@@ -227,7 +227,7 @@ export class MainMenuScene extends Phaser.Scene {
     const status = this.add
       .text(0, 0, 'Connecting...', {
         fontFamily: reefFont,
-        fontSize: '21px',
+        fontSize: '16px',
         color: PALETTE.coralHex,
       })
       .setResolution(TEXT_RESOLUTION);
@@ -237,7 +237,7 @@ export class MainMenuScene extends Phaser.Scene {
     this.updateReef = reef => {
       status
         .setColor(reef ? PALETTE.emeraldHex : PALETTE.coralHex)
-        .setText(reef ? `${reef.percentComplete}% CLEANED` : 'Connecting...');
+        .setText(reef ? `${reef.percentComplete}% | ${reef.totalTrashCleared} trash | ${reef.totalTrashCleared >= 100 ? 1.5 : reef.totalTrashCleared >= 50 ? 1.25 : 1}x` : 'Connecting...');
       const left = -(prefix.width + status.width) / 2;
       prefix.setPosition(left, -prefix.height / 2);
       status.setPosition(left + prefix.width, -status.height / 2);

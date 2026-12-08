@@ -6,6 +6,7 @@ import type { ScoreSnapshot, TrashType } from '../contracts/playerTypes';
  * Keeps plastic cleanup items (bottle + ring) distinct from metal items (can + gear).
  */
 export class ScoreManager {
+  multiplier = 1;
   private score = 0;
   private totalCollected = 0;
   private bottlesCollected = 0;
@@ -62,7 +63,7 @@ export class ScoreManager {
 
   getSnapshot(): ScoreSnapshot {
     return {
-      score: this.score,
+      score: Math.round(this.score * this.multiplier),
       totalCollected: this.totalCollected,
       bottlesCollected: this.bottlesCollected,
       ringsCollected: this.ringsCollected,

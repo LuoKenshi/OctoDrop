@@ -29,6 +29,7 @@ export class TrashManager {
   private readonly player: OctopusPlayer;
   private readonly eventBus: TypedEventBus<GameplayEvents>;
   private readonly scheduler: TrashSpawnScheduler;
+  setMultiplier(value: number): void { this.scoreManager.multiplier = value; }
   private readonly scoreManager = new ScoreManager();
 
   private readonly group: Phaser.Physics.Arcade.Group;

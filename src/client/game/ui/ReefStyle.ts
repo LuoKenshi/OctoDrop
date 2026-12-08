@@ -166,7 +166,7 @@ export function createStatPill(
 
   const icon = scene.add.image(circleRadius, 0, iconKey).setOrigin(0.5, 0.5);
   const largestSide = Math.max(icon.width, icon.height) || 1;
-  icon.setScale(iconSize / largestSide);
+  icon.setScale((iconKey === "trash-bottle" ? iconSize * 1.3 : iconSize) / largestSide);
 
   const valueText = createStrokedText(
     scene,

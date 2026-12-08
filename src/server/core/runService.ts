@@ -1,3 +1,4 @@
+import { getPersonalProgress, personalDailyKey, personalAllTimeKey } from './reefStore';
 import { randomUUID } from 'node:crypto';
 import type {
   DailyInitResponse,
@@ -32,6 +33,7 @@ export type CallerIdentity = {
 };
 
 type StoredRunRecord = {
+  readonly multiplier?: number;
   readonly runId: string;
   readonly userId: string | null;
   readonly username: string | null;
@@ -131,6 +133,7 @@ function parseRunRecord(raw: Record<string, string>): StoredRunRecord | null {
         : undefined;
 
     return {
+      multiplier: 'multiplier' in obj && typeof obj.multiplier === 'number' ? obj.multiplier : 1,
       runId: obj.runId,
       userId,
       username,
@@ -240,6 +243,7 @@ export async function getDailyInitPayload(
   ]);
 
   return {
+    personal: await getPersonalProgress(redis, challenge.challengeDate, caller.userId),
     type: 'daily_init',
     postId: caller.postId,
     username: caller.username,
@@ -256,9 +260,11 @@ export async function startDailyRun(
   now: Date = new Date(),
 ): Promise<StartRunResponse> {
   const challenge = buildDailyChallengeConfig(now);
+  const personal = await getPersonalProgress(redis, challenge.challengeDate, caller.userId);
   const runId = randomUUID();
   const record: StoredRunRecord = {
     runId,
+    multiplier: personal.multiplier,
     userId: caller.userId,
     username: caller.username,
     postId: caller.postId,
@@ -276,6 +282,7 @@ export async function startDailyRun(
   await redis.expire(key, RUN_TTL_SECONDS);
 
   return {
+    multiplier: personal.multiplier,
     type: 'run_started',
     runId,
     challenge,
@@ -417,20 +424,21 @@ export async function finalizeDailyRun(
     cansCollected: body.cansCollected,
     gearsCollected: body.gearsCollected,
   };
-  const validatedScore = computeTrashScore(counts);
+  const validatedScore = Math.round(computeTrashScore(counts) * (record.multiplier ?? 1));
   const totalCollected = computeTotalTrash(counts);
 
   const zKey = leaderboardZsetKey(record.challengeDate);
   const userId = record.userId;
   const username = caller.username ?? record.username;
   for (let attempt = 0; attempt < 6; attempt++) {
-    const tx = await redis.watch(key, zKey);
+    const tx = await redis.watch(key, zKey, personalAllTimeKey(userId ?? 'anonymous'));
     const latest = parseRunRecord(await redis.hGetAll(key));
     if (!latest || latest.finalizedResult) {
       await tx.unwatch();
       if (latest) return buildIdempotentResponse(redis, caller, latest, true);
       return { ok: false, statusCode: 404, code: 'RUN_NOT_FOUND', message: 'Run session expired.' };
     }
+    const allTime = userId ? Number(await redis.get(personalAllTimeKey(userId)) ?? 0) : 0;
     const previous = userId ? await redis.zScore(zKey, userId) : undefined;
     const best = previous === undefined ? null : decodeBaseScoreFromComposite(previous);
     const improved = Boolean(userId) && (best === null || validatedScore > best);
@@ -444,6 +452,12 @@ export async function finalizeDailyRun(
     await tx.multi();
     await tx.hSet(key, { payload: JSON.stringify(updated) });
     await tx.incrBy(reefTrashKey(record.challengeDate), totalCollected);
+    if (userId) {
+      await tx.incrBy(personalDailyKey(record.challengeDate, userId), totalCollected);
+      await tx.incrBy(personalAllTimeKey(userId), totalCollected);
+      await tx.zAdd('contributors:all', {member: userId, score: allTime + totalCollected});
+      await tx.hSet('contributors:names', {[userId]: username ?? 'redditor'});
+    }
     if (improved && userId) {
       await queuePersonalBest(tx, { challengeDate: record.challengeDate, userId,
         username: username ?? 'redditor', score: validatedScore, totalCollected,
@@ -491,6 +505,8 @@ async function buildIdempotentResponse(
   return {
     ok: true,
     data: {
+      personal: await getPersonalProgress(redis, record.challengeDate, record.userId),
+      appliedMultiplier: record.multiplier ?? 1,
       type: 'run_finalized',
       runId: record.runId,
       alreadyFinalized,
@@ -603,11 +619,12 @@ export async function shareRunToComments(
   ]);
   const currentRank =
     leaderboard.currentUser?.rank ?? record.finalizedResult.rank;
+  const personal = await getPersonalProgress(redis, record.challengeDate, record.userId);
   const fallbackText = buildShareRecapMarkdown(
     record.finalizedResult,
     reef.percentComplete,
     currentRank,
-  );
+  ) + `\n\nPersonal reef: ${personal.reef.percentComplete}% | ${personal.reef.totalTrashCleared} trash today. Run multiplier: ${record.multiplier ?? 1}x. Next run: ${personal.multiplier}x. All-time contribution: ${personal.allTimeTrash} trash.`;
 
   if (record.sharedCommentId) {
     return {

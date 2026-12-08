@@ -158,7 +158,7 @@ function createEngineWhenReady(rootElement: HTMLElement): void {
         seed: latestRemoteInit?.challenge.seed ?? initialDaily.seed,
         challengeDate:
           latestRemoteInit?.challenge.challengeDate ?? initialDaily.challengeDate,
-        initialReefProgress: latestRemoteInit?.reef ?? null,
+        initialReefProgress: latestRemoteInit?.personal?.reef ?? null,
         apiClient,
         onBootProgress: setBootLoaderProgress,
         onMenuReady: hideBootLoader,
@@ -236,7 +236,7 @@ function bindDisplay(
     const touchUi = isMobileTouchDevice();
     document.documentElement.dataset.touchUi = touchUi ? 'true' : 'false';
     if (!area.clientWidth || !area.clientHeight) return;
-    const portrait = window.innerHeight > window.innerWidth;
+    const portrait = area.clientHeight > area.clientWidth;
     const rotate = manual && touchUi && portrait;
     if (
       rotate !== root.hasAttribute('data-rotated') ||
@@ -246,6 +246,8 @@ function bindDisplay(
       activeEngine?.pauseSession();
     }
     previousPortrait = portrait;
+    root.style.width = (rotate ? area.clientHeight : area.clientWidth) + 'px';
+    root.style.height = (rotate ? area.clientWidth : area.clientHeight) + 'px';
     root.toggleAttribute('data-rotated', rotate);
     button.setAttribute('aria-pressed', String(manual));
     activeEngine?.refreshScale();

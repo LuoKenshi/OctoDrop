@@ -37,3 +37,32 @@ export async function addReefTrashContribution(
   const updatedTotal = await redis.incrBy(reefTrashKey(challengeDate), cleanCount);
   return computeReefProgress(challengeDate, updatedTotal, targetTrash);
 }
+
+export function personalDailyKey(date: string, userId: string): string {
+  return 'personal:trash:' + date + ':' + userId;
+}
+export function personalAllTimeKey(userId: string): string {
+  return 'personal:all:' + userId;
+}
+export function personalMultiplier(total: number): number {
+  return total >= 100 ? 1.5 : total >= 50 ? 1.25 : 1;
+}
+export async function getPersonalProgress(redis: RedisStore, date: string, userId: string | null) {
+  const daily = userId ? Number(await redis.get(personalDailyKey(date, userId)) ?? 0) : 0;
+  const allTimeTrash = userId ? Number(await redis.get(personalAllTimeKey(userId)) ?? 0) : 0;
+  return { reef: computeReefProgress(date, daily, 100), allTimeTrash, multiplier: personalMultiplier(daily) };
+}
+
+export async function getContributors(redis: RedisStore, date: string, userId: string | null) {
+  const members = await redis.zRange('contributors:all', 0, 9, {reverse: true, by: 'rank'});
+  async function entry(id: string, total: number, rank: number) {
+    return {rank, username: await redis.hGet('contributors:names', id) ?? 'redditor',
+      today: Number(await redis.get(personalDailyKey(date, id)) ?? 0), allTime: total};
+  }
+  const entries = await Promise.all(members.map((m, i) => entry(m.member, m.score, i + 1)));
+  const rank = userId ? await redis.zRank('contributors:all', userId) : undefined;
+  const currentUser = userId && rank !== undefined ? await entry(userId,
+    Number(await redis.get(personalAllTimeKey(userId)) ?? 0),
+    await redis.zCard('contributors:all') - rank) : null;
+  return {entries, currentUser, community: await getReefProgress(redis, date)};
+}

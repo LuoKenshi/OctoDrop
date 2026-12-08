@@ -31,7 +31,7 @@ export const UI_SVG_PATHS = {
 export const MENU_ASSET_PATHS = {
   [ASSET_KEYS.BACKGROUND_MENU]: './assets/backgrounds/background.webp',
   [ASSET_KEYS.TRASH_BOTTLE]: './assets/gameplay/trash-bottle.png',
-  [ASSET_KEYS.UI_TROPHY]: './assets/ui/Trophy.png',
+  [ASSET_KEYS.UI_TROPHY]: './assets/ui/trophy.svg',
   [ASSET_KEYS.UI_TITLE]: './assets/ui/title.webp',
 } as const;
 

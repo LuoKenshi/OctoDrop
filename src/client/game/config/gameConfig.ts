@@ -42,7 +42,7 @@ export function createPhaserConfig(
       mode: Phaser.Scale.FIT,
       // The webview may start at zero size. CSS owns the host bounds after it opens.
       expandParent: false,
-      autoCenter: Phaser.Scale.CENTER_BOTH,
+      autoCenter: Phaser.Scale.NO_CENTER,
       width: GAME_WIDTH * RENDER_SCALE,
       height: GAME_HEIGHT * RENDER_SCALE,
     },

@@ -1,3 +1,4 @@
+import type { ContributorsResponse, ReefProgressSnapshot } from '../../../shared/api';
 import Phaser from 'phaser';
 import {
   GAME_HEIGHT,
@@ -47,6 +48,7 @@ export class LeaderboardScene extends Phaser.Scene {
   private rowsContainer: Phaser.GameObjects.Container | null = null;
   private standingText: Phaser.GameObjects.Text | null = null;
   private loading = false;
+  private contributors = true;
 
   constructor({
     getDailySeed,
@@ -102,7 +104,7 @@ export class LeaderboardScene extends Phaser.Scene {
     bg.lineStyle(1, 0x426675).lineBetween(-250, 94, 250, 94);
 
     const heading = this.add
-      .text(0, -142, 'DAILY LEADERBOARDS', {
+      .text(0, -142, 'REEF RANKINGS', {
         stroke: '#163351', strokeThickness: 3,
         fontFamily: reefFont,
         fontSize: '24px',
@@ -150,7 +152,7 @@ export class LeaderboardScene extends Phaser.Scene {
       .setResolution(TEXT_RESOLUTION);
 
     const refreshButton = this.createActionButton(
-      -92,
+      -174,
       138,
       142,
       40,
@@ -164,7 +166,7 @@ export class LeaderboardScene extends Phaser.Scene {
     );
 
     const backButton = this.createActionButton(
-      92,
+      174,
       138,
       142,
       40,
@@ -179,8 +181,15 @@ export class LeaderboardScene extends Phaser.Scene {
       },
     );
 
+    const toggle = this.createActionButton(0, 138, 170, 40, enamel.deep, 'DAILY SCORES', () => {
+      if (this.loading) return;
+      this.contributors = !this.contributors;
+      for (const child of toggle.list) if (child instanceof Phaser.GameObjects.Text) child.setText(this.contributors ? 'DAILY SCORES' : 'CONTRIBUTORS');
+      void this.loadLeaderboard();
+    });
     panel.add([
       bg,
+      toggle,
       heading,
       this.subtitleText,
       this.rowsContainer,
@@ -227,6 +236,21 @@ export class LeaderboardScene extends Phaser.Scene {
     this.standingText?.setText('');
 
     try {
+      if (this.contributors) {
+        const response = await fetch('/api/contributors');
+        if (!response.ok) throw new Error('Unavailable');
+        const data: ContributorsResponse & {community: ReefProgressSnapshot} = await response.json();
+        if (this.disposed || !this.scene?.isActive()) return;
+        const convert = (e: ContributorsResponse['entries'][number]) => ({
+          rank: e.rank, username: e.username, score: e.allTime, totalCollected: e.today, survived: false,
+        });
+        this.renderSnapshot({available: true, challengeDateLabel: null,
+          entries: data.entries.map(convert), totalPlayers: data.entries.length,
+          currentUser: data.currentUser ? convert(data.currentUser) : null,
+          statusMessage: 'No contributions recorded yet.'});
+        this.subtitleText?.setText('CONTRIBUTORS | Community today ' + data.community.totalTrashCleared + '/' + data.community.targetTrash);
+        return;
+      }
       const snapshot = await this.leaderboardProvider.fetchDailyLeaderboard(
         this.getDailySeed(),
       );
@@ -335,7 +359,7 @@ export class LeaderboardScene extends Phaser.Scene {
         .text(
           238,
           y,
-          `${entry.score} pts  (${entry.totalCollected} trash${entry.survived ? ' ★' : ''})`,
+          `${entry.score} ${this.contributors ? "all-time" : "pts"}  (${entry.totalCollected} ${this.contributors ? "today" : "trash"}${entry.survived ? ' ★' : ''})`,
           {
             stroke: '#163351', strokeThickness: 3,
         fontFamily: reefFont,
@@ -367,7 +391,7 @@ export class LeaderboardScene extends Phaser.Scene {
       const trashPart =
         me.totalCollected !== null ? ` • ${me.totalCollected} trash` : '';
       this.standingText.setText(
-        `Your Best Today: #${me.rank} — ${me.score} pts${trashPart}`,
+        `${this.contributors ? "Your contribution" : "Your Best Today"}: #${me.rank} — ${me.score} ${this.contributors ? "all-time" : "pts"}${trashPart}`,
       );
       this.standingText.setColor('#ffda89');
       return;

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { computeDeterministicMaxSpawns, DAILY_TARGET_TRASH } from '../../shared/challenge';
 import { getDailyLeaderboard } from '../core/leaderboardStore';
 import type { RedisStore, RedisTxLike } from '../core/redisTypes';
-import { getReefProgress } from '../core/reefStore';
+import { getPersonalProgress, personalDailyKey, personalMultiplier, getReefProgress } from '../core/reefStore';
 import {
   finalizeDailyRun,
   getDailyInitPayload,
@@ -248,6 +248,34 @@ function makeCaller(userId: string | null, username: string | null): CallerIdent
 }
 
 describe('Daily challenge backend services, validation, Redis persistence, and sharing', () => {
+
+  it('locks personal tiers at run start and keeps actual contributions independent', async () => {
+    expect([0,49,50,99,100,150].map(personalMultiplier)).toEqual([1,1,1.25,1.25,1.5,1.5]);
+    const redis = new InMemoryRedis();
+    const caller = makeCaller('t2_progress', 'diver');
+    const date = '2026-12-05';
+    await redis.set(personalDailyKey(date, caller.userId!), '49');
+    const started = await startDailyRun(redis, caller, new Date(date + 'T12:00:00Z'));
+    expect(started.multiplier).toBe(1);
+    const request = {runId: started.runId, challengeDate: date, seed: started.challenge.seed,
+      mode: 'DAILY_CHALLENGE' as const, endReason: 'time_expired' as const, elapsedMs: 60000,
+      remainingMs: 0, bottlesCollected: 2, ringsCollected: 0, cansCollected: 0,
+      gearsCollected: 0, plasticCollected: 2, totalMissed: 0};
+    const finished = await finalizeDailyRun(redis, caller, request, new Date(date + 'T12:01:00Z'));
+    expect(finished.ok && finished.data.validatedScore).toBe(20);
+    const personal = await getPersonalProgress(redis, date, caller.userId);
+    expect(personal.reef.totalTrashCleared).toBe(51);
+    expect(personal.multiplier).toBe(1.25);
+    expect(personal.allTimeTrash).toBe(2);
+    await finalizeDailyRun(redis, caller, request, new Date(date + 'T12:01:01Z'));
+    expect((await getPersonalProgress(redis, date, caller.userId)).allTimeTrash).toBe(2);
+    expect((await getPersonalProgress(redis, date, 't2_other')).multiplier).toBe(1);
+    const tomorrow = await getPersonalProgress(redis, '2026-12-06', caller.userId);
+    expect(tomorrow.reef.totalTrashCleared).toBe(0);
+    expect(tomorrow.allTimeTrash).toBe(2);
+    expect((await startDailyRun(redis, caller, new Date(date + 'T13:00:00Z'))).multiplier).toBe(1.25);
+  });
+
   it('derives authoritative UTC daily seeds and preserves an active run across midnight rollover', async () => {
     const redis = new InMemoryRedis();
     const caller = makeCaller('t2_u1', 'coral_diver');

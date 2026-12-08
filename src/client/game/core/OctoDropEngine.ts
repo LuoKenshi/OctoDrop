@@ -116,6 +116,7 @@ export class OctoDropEngine implements OctoDropEngineApi {
   private nextSceneKey: string | null = null;
   private activeChallenge: DailyChallengeConfig;
   private dailySeed: string;
+  private runMultiplier = 1;
   private latestReefProgress: ReefProgressSnapshot | null;
   private latestPersonalBest: number | null = null;
   private activeRunId: string | null = null;
@@ -275,6 +276,14 @@ export class OctoDropEngine implements OctoDropEngineApi {
         this.playScene,
       ]),
     );
+    // Phaser's default parent measurement includes CSS rotation. Layout needs the
+    // untransformed box, while pointer mapping continues to use the visual bounds.
+    this.game.scale.getParentBounds = () => {
+      const size = this.game.scale.parentSize;
+      const changed = size.width !== parent.clientWidth || size.height !== parent.clientHeight;
+      size.setSize(parent.clientWidth, parent.clientHeight);
+      return changed;
+    };
     const input = this.game.input;
     const transform = input.transformPointer.bind(input);
     input.transformPointer = (pointer, pageX, pageY, wasMove) => {
@@ -298,8 +307,8 @@ export class OctoDropEngine implements OctoDropEngineApi {
     if (this.destroyed) {
       return;
     }
-    this.latestReefProgress = init.reef;
-    this.eventBus.emit('daily:reefUpdated', init.reef);
+    this.latestReefProgress = (init.personal?.reef ?? init.reef);
+    this.eventBus.emit('daily:reefUpdated', (init.personal?.reef ?? init.reef));
 
     // Do not change seed mid-run across active/paused sessions; update on menu or next run.
     if (
@@ -314,7 +323,7 @@ export class OctoDropEngine implements OctoDropEngineApi {
       this.latestPersonalBest = init.leaderboard.currentUser.score;
     }
 
-    this.mainMenuScene.refreshReefProgress(init.reef, this.latestPersonalBest);
+    this.mainMenuScene.refreshReefProgress((init.personal?.reef ?? init.reef), this.latestPersonalBest);
   }
 
   getActiveChallenge(): DailyChallengeConfig {
@@ -401,6 +410,7 @@ export class OctoDropEngine implements OctoDropEngineApi {
         return;
       }
       if (outcome.tracked) {
+        this.runMultiplier = outcome.multiplier;
         this.activeChallenge = outcome.challenge;
         this.dailySeed = outcome.challenge.seed;
         this.activeRunId = outcome.runId;
@@ -481,6 +491,7 @@ export class OctoDropEngine implements OctoDropEngineApi {
 
     this.inputController.releaseAll();
     this.player?.reset(true);
+    this.trashManager?.setMultiplier(session.mode === 'DAILY_CHALLENGE' ? this.runMultiplier : 1);
     this.trashManager?.reset(activeSeed, !isGuidedTutorial);
     this.sharkManager?.reset(
       activeSeed,
@@ -604,6 +615,7 @@ export class OctoDropEngine implements OctoDropEngineApi {
 
     this.inputController.releaseAll();
     this.player?.reset(false);
+    this.trashManager?.setMultiplier(session.mode === 'DAILY_CHALLENGE' ? this.runMultiplier : 1);
     this.trashManager?.reset(activeSeed, !isGuidedTutorial);
     this.sharkManager?.reset(
       activeSeed,
@@ -931,19 +943,22 @@ export class OctoDropEngine implements OctoDropEngineApi {
         return;
       }
 
-      this.latestReefProgress = response.reef;
+      this.latestReefProgress = (response.personal?.reef ?? response.reef);
       if (response.personalBest !== null) {
         this.latestPersonalBest = response.personalBest;
       }
-      this.eventBus.emit('daily:reefUpdated', response.reef);
+      this.eventBus.emit('daily:reefUpdated', (response.personal?.reef ?? response.reef));
       this.setSubmissionStatus({
         state: 'submitted',
+        appliedMultiplier: response.appliedMultiplier ?? 1,
+        nextMultiplier: response.personal?.multiplier ?? 1,
+        allTimeTrash: response.personal?.allTimeTrash ?? 0,
         validatedScore: response.validatedScore,
         personalBest: response.personalBest,
         isNewPersonalBest: response.isNewPersonalBest,
         rank: response.rank,
         trashContributed: response.trashContributed,
-        reef: response.reef,
+        reef: (response.personal?.reef ?? response.reef),
         authenticated: response.authenticated,
         runId: response.runId,
       });

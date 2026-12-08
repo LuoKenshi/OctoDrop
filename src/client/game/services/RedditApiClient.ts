@@ -64,6 +64,7 @@ async function fetchJson<T>(
 export type StartRunOutcome =
   | {
       readonly tracked: true;
+      readonly multiplier: number;
       readonly runId: string;
       readonly challenge: DailyChallengeConfig;
     }
@@ -122,6 +123,7 @@ export class DevvitApiClient implements LeaderboardProvider {
       });
       return {
         tracked: true,
+        multiplier: started.multiplier ?? 1,
         runId: started.runId,
         challenge: started.challenge,
       };

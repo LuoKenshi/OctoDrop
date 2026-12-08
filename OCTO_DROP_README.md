@@ -36,16 +36,36 @@ Features
 - Unlimited Replays: Jump right back in to climb the daily ranks.
 - Interactive Tutorial and Free Practice: Guided 5-step onboarding plus an untimed practice sandbox.
 - Daily Leaderboard and Personal Best: Compete against other Redditors and track your top daily score.
-- Today's Reef (Community Goal): Every collected item adds to the shared daily ocean cleanup progress bar, which resets at 00:00 UTC.
+- Your Reef Today tracks personal daily trash and unlocks personal score multipliers. Community cleanup is displayed separately on the contributor rankings.
 - Share Score: Post your validated run recap directly to the Reddit post comments.
 - Procedural Web Audio: Synthesized background music and gameplay sound effects with an in-game mute toggle, requiring zero external audio files.
 
 Built With
 - Phaser 3
 - TypeScript
-- React
 - Reddit Devvit
 - Web Audio API
 
 Play
 "Play Octo Drop on Reddit" (https://www.reddit.com/r/octo_drop_dev2/)
+
+
+## Final progression and audio
+
+Competitive attempts are unlimited. The server authorizes each UTC day's deterministic challenge and run identifier. Personal daily trash accumulates across valid completed attempts, with a 100-trash target. Multipliers are locked at run start: 1x below 50 trash, 1.25x at 50, and 1.5x at 100. Final scores use nearest-integer rounding of the complete base score.
+
+The global community reef retains its 1,000-trash daily target. Contributors rank by actual all-time trash, with today's contribution shown separately. Daily high scores remain accessible through the ranking toggle. Practice is excluded. One Redis transaction records the receipt, global and personal daily contributions, all-time total, contributor ranking, and daily best score.
+
+Personal and all-time tracking begin with deployment of this progression update. Historical run receipts expire after 48 hours and have no persistent per-user index. Existing global reef and daily score records cannot reliably reconstruct historical per-player totals. Existing records are retained without inventing historical contributions.
+
+Share Score requires confirmation and uses accepted server statistics. Failed or ambiguous posting attempts retain duplicate protection and offer copy/open-post fallback. Run submissions retain pending recovery.
+
+The director's procedural Web Audio music, first-gesture unlock, mute control and shark jaw-close chomp are preserved. No audio downloads are added. Lilita One remains bundled locally with its license.
+
+## Verification and limitations
+
+TypeScript, lint, unit tests and production build are required before deployment. Browser checks use mocked API responses and cover desktop, mobile portrait, manual rotation, native landscape, replay, tutorial and practice. Physical-device layout, audible sound quality, and live multi-user progression require Reddit testing.
+
+Client collection reports are bounded by deterministic spawn and duration validation. They do not prove every movement or collision occurred. Redis transactions prevent repeated submissions from multiplying contributions.
+
+Playtest community: https://www.reddit.com/r/octo_drop_dev2/

@@ -55,14 +55,14 @@ octo-drop/
 
 ## Gameplay Engine & Entrypoints
 
-- **Gameplay Engine Location**: `src/client/game/core/OctoDropEngine.ts` (Phaser `3.90.0`, completely independent of React and Reddit backend APIs).
+- **Gameplay Engine Location**: `src/client/game/core/OctoDropEngine.ts` (Phaser `3.90.0`, with an injected Reddit API client).
 - **Client Entrypoints** (`devvit.json`):
   - `default` (`inline: true`): `src/client/splash.html` (`src/client/splash.ts`) — lightweight inline launch card calling `requestExpandedMode(event, 'game')` on user click.
   - `game`: `src/client/game.html` (`src/client/game.ts`) — expanded gameplay view mounting `OctoDropEngine` inside `#game-root`.
 - **Server Entrypoint**: `src/server/index.ts` -> builds to `dist/server/index.cjs`:
   - Moderator menu action: `POST /internal/menu/post-create` ("Create Octo Drop post").
   - Install trigger: `POST /internal/triggers/on-app-install`.
-  - API scaffold: `/api/*` (`src/server/routes/api.ts`).
+  - Daily challenge and progression API: `/api/*` (`src/server/routes/api.ts`).
 
 ## Required Dependencies
 
@@ -95,7 +95,7 @@ engine.refreshScale();
 engine.destroy();
 ```
 
-### Disabling Temporary Gameplay UI for Production React Integration
+### Configuring Gameplay UI
 
 Pass both flags as `false` in `OctoDropEngineOptions`:
 
@@ -112,8 +112,7 @@ When disabled, `PlayScene` omits `TemporaryTouchControls` and `TemporaryDebugHud
 
 ## Providing the Daily Seed
 
-- **Current Phase 1.6 playtest setup**: `src/client/game.ts` calls `getTemporaryUtcDailySeed()` (`src/client/game/core/TemporaryDailySeed.ts`), which produces `octo-drop-utc-YYYY-MM-DD` from the UTC date. This is a temporary client-side seed for playtesting and is **not** a production-authoritative backend seed.
-- **Production backend integration**: Fetch the daily seed from the backend endpoint and pass it via `new OctoDropEngine(container, { seed })`, `engine.setSeed(seed)`, or `engine.startSession(seed)`. `TrashSpawnScheduler` (`${seed}:trash`) and `SharkSpawnScheduler` (`${seed}:sharks`) maintain separate deterministic PRNG streams.
+The daily start endpoint supplies the authoritative UTC seed and run ID. Trash and shark schedules use separate deterministic random streams. A run crossing midnight retains its authorized date. Play Again obtains the current server date and personal multiplier.
 
 ## Available Engine Methods & Events
 
@@ -126,11 +125,6 @@ When disabled, `PlayScene` omits `TemporaryTouchControls` and `TemporaryDebugHud
 - Viewport: `refreshScale()`
 - Snapshots: `getPlayerState()`, `getPlayerFacing()`, `getDashStatus()`, `getPlayerSnapshot()`, `getScoreSnapshot()`, `getSessionSnapshot()`, `getRemainingTimeMs()`, `getRunResult()`
 - Events: `on(event, handler)` -> returns unsubscribe function `() => void`
-
-### Backend Integration Points (Attempt Policy & Leaderboards)
-
-- **Daily Attempt Restriction (`src/client/game/contracts/attemptPolicy.ts`)**: Pass a custom `DailyAttemptPolicy` in `OctoDropEngineOptions.attemptPolicy` to check server-authoritative Reddit player + daily challenge eligibility before `startDailyChallenge()`. Phase 1.7 uses `DevelopmentUnlimitedAttemptPolicy` (unlimited testing attempts).
-- **Leaderboards (`src/client/game/contracts/attemptPolicy.ts`)**: Pass a `LeaderboardProvider` in `OctoDropEngineOptions.leaderboardProvider` once the backend leaderboard endpoint exists. Phase 1.7 uses `UnavailableLeaderboardProvider`.
 
 ### `GameplayEvents`
 
@@ -176,8 +170,22 @@ npx.cmd devvit logs r/<your_test_subreddit>
 
 Installing the app triggers `onAppInstall` (`/internal/triggers/on-app-install`) to create an initial post. Moderators can also create a new post from the subreddit menu (**Create Octo Drop post** -> `/internal/menu/post-create`).
 
-## Known Limitations
+## Final progression and audio
 
-- **Temporary daily seed**: Uses UTC calendar date client-side (`TemporaryDailySeed.ts`); client results are unverified until the backend daily seed, leaderboard, Redis storage, and reef cleanup endpoints are implemented.
-- **Temporary UI**: Uses the Phase 1.5 in-Phaser `TemporaryDebugHud` and `TemporaryTouchControls` until the production React UI layer replaces them.
-- **Reddit webview validation pending**: Type-check, ESLint, Vitest simulations (23 tests), and production Vite/Devvit builds pass locally; live Reddit mobile/desktop webview rendering, touch input, and `requestExpandedMode` behavior still require an actual `devvit playtest` / private upload test on Reddit.
+Competitive attempts are unlimited. The server authorizes each UTC day's deterministic challenge and run identifier. Personal daily trash accumulates across valid completed attempts, with a 100-trash target. Multipliers are locked at run start: 1x below 50 trash, 1.25x at 50, and 1.5x at 100. Final scores use nearest-integer rounding of the complete base score.
+
+The global community reef retains its 1,000-trash daily target. Contributors rank by actual all-time trash, with today's contribution shown separately. Daily high scores remain accessible through the ranking toggle. Practice is excluded. One Redis transaction records the receipt, global and personal daily contributions, all-time total, contributor ranking, and daily best score.
+
+Personal and all-time tracking begin with deployment of this progression update. Historical run receipts expire after 48 hours and have no persistent per-user index. Existing global reef and daily score records cannot reliably reconstruct historical per-player totals. Existing records are retained without inventing historical contributions.
+
+Share Score requires confirmation and uses accepted server statistics. Failed or ambiguous posting attempts retain duplicate protection and offer copy/open-post fallback. Run submissions retain pending recovery.
+
+The director's procedural Web Audio music, first-gesture unlock, mute control and shark jaw-close chomp are preserved. No audio downloads are added. Lilita One remains bundled locally with its license.
+
+## Verification and limitations
+
+TypeScript, lint, unit tests and production build are required before deployment. Browser checks use mocked API responses and cover desktop, mobile portrait, manual rotation, native landscape, replay, tutorial and practice. Physical-device layout, audible sound quality, and live multi-user progression require Reddit testing.
+
+Client collection reports are bounded by deterministic spawn and duration validation. They do not prove every movement or collision occurred. Redis transactions prevent repeated submissions from multiplying contributions.
+
+Playtest community: https://www.reddit.com/r/octo_drop_dev2/

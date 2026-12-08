@@ -217,6 +217,9 @@ export type RunSubmissionStatus =
   | { readonly state: 'submitting' }
   | {
       readonly state: 'submitted';
+      readonly appliedMultiplier?: number;
+      readonly nextMultiplier?: number;
+      readonly allTimeTrash?: number;
       readonly validatedScore: number;
       readonly personalBest: number | null;
       readonly isNewPersonalBest: boolean;

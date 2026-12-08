@@ -11,7 +11,7 @@ import {
   isValidUtcDateString,
 } from '../../shared/challenge';
 import { getDailyLeaderboard } from '../core/leaderboardStore';
-import { getReefProgress } from '../core/reefStore';
+import { getContributors, getReefProgress } from '../core/reefStore';
 import {
   finalizeDailyRun,
   getDailyInitPayload,
@@ -256,5 +256,14 @@ api.post('/share', async (c) => {
       { status: 'error', code: 'SHARE_FAILED', message },
       500,
     );
+  }
+});
+
+api.get('/contributors', async (c) => {
+  const caller = await resolveCallerIdentity();
+  try {
+    return c.json(await getContributors(redis, buildDailyChallengeConfig().challengeDate, caller?.userId ?? null));
+  } catch {
+    return c.json({message: 'Contributions temporarily unavailable'}, 503);
   }
 });

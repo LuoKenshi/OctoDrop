@@ -160,7 +160,7 @@ body {
   display: none;
   position: fixed;
   z-index: 4;
-  left: 4px;
+  right: 6px;
   top: 50%;
   transform: translateY(-50%);
   width: 44px;
@@ -183,10 +183,10 @@ body {
   background: #176588;
 }
 
-.phaser-host[data-rotated] + #rotate-screen {
-  left: 50%;
-  top: 4px;
-  transform: translateX(-50%) rotate(90deg);
+.phaser-host[data-rotated] ~ #rotate-screen {
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%) rotate(90deg);
 }
 
 #rotate-screen svg { width: 22px; height: 22px; }

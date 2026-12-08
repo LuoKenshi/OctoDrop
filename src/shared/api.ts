@@ -56,6 +56,8 @@ export type DailyInitResponse = {
   readonly username: string | null;
   readonly authenticated: boolean;
   readonly challenge: DailyChallengeConfig;
+  readonly personal?: PersonalProgress;
+  readonly appliedMultiplier?: number;
   readonly reef: ReefProgressSnapshot;
   readonly leaderboard: DailyLeaderboardResponse;
 };
@@ -66,6 +68,7 @@ export type StartRunRequest = {
 };
 
 export type StartRunResponse = {
+  readonly multiplier?: number;
   readonly type: 'run_started';
   readonly runId: string;
   readonly challenge: DailyChallengeConfig;
@@ -102,6 +105,8 @@ export type FinalizeRunResponse = {
   readonly isNewPersonalBest: boolean;
   readonly rank: number | null;
   readonly trashContributed: number;
+  readonly personal?: PersonalProgress;
+  readonly appliedMultiplier?: number;
   readonly reef: ReefProgressSnapshot;
   readonly leaderboard: DailyLeaderboardResponse;
   readonly warning?: string;
@@ -132,4 +137,20 @@ export type ApiErrorResponse = {
   readonly status: 'error';
   readonly code?: string;
   readonly message: string;
+};
+
+export type PersonalProgress = {
+  readonly reef: ReefProgressSnapshot;
+  readonly allTimeTrash: number;
+  readonly multiplier: number;
+};
+export type ContributorEntry = {
+  readonly rank: number;
+  readonly username: string;
+  readonly today: number;
+  readonly allTime: number;
+};
+export type ContributorsResponse = {
+  readonly entries: readonly ContributorEntry[];
+  readonly currentUser: ContributorEntry | null;
 };
